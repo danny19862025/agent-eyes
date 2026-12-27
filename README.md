@@ -2,6 +2,8 @@
 
 **Stop taking screenshots just to explain a bug to your AI agent — give the agent eyes to see the problem itself.**
 
+**[Open the interactive guide website →](https://danny19862025.github.io/agent-eyes/)**
+
 Instead of manually taking screenshots, cropping them, uploading them, and writing long explanations of what looks broken on your screen or web app, **`agent-eyes`** lets your AI agent inspect the problem directly, diagnose the root cause in your code, fix it, and visually verify the fix before replying.
 
 Works with **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, and any other AI coding agent that supports `SKILL.md` skills.

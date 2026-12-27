@@ -1,0 +1,83 @@
+/* Motion choreography matching Danny's dark-theme repos:
+   - Single easing curve var(--ease) = cubic-bezier(0.22, 1, 0.36, 1)
+   - Staggered hero entrance + 3D settle on initial load
+   - Scroll-triggered word masks and subtle upward rises below the fold
+   - Zero motion when prefers-reduced-motion: reduce is active */
+
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy > * {
+    animation: rise 720ms var(--ease) backwards;
+  }
+  .hero-copy > :nth-child(2) { animation-delay: 70ms; }
+  .hero-copy > :nth-child(3) { animation-delay: 140ms; }
+  .hero-copy > :nth-child(4) { animation-delay: 210ms; }
+
+  .scene {
+    perspective: 1400px;
+  }
+  .term {
+    animation: settle 900ms var(--ease) 100ms backwards;
+  }
+  .lens-card {
+    animation: settle 900ms var(--ease) 320ms backwards;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(22px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(36px) rotateY(-14deg) rotateX(8deg);
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  main {
+    overflow-x: clip;
+  }
+
+  .word-mask {
+    display: inline-block;
+    overflow: hidden;
+    vertical-align: top;
+    padding-bottom: 0.14em;
+    margin-bottom: -0.14em;
+  }
+  .word-mask > span {
+    display: inline-block;
+  }
+  .reveal-words .word-mask > span {
+    transform: translateY(115%);
+    transition: transform 760ms var(--ease) calc(var(--i) * 50ms);
+  }
+  .reveal-words.in .word-mask > span {
+    transform: none;
+  }
+
+  .reveal-up {
+    opacity: 0;
+    transform: translateY(20px);
+    transition: opacity 600ms var(--ease) 90ms, transform 700ms var(--ease) 90ms;
+  }
+  .reveal-up.in {
+    opacity: 1;
+    transform: none;
+  }
+
+  .reveal-group > * {
+    opacity: 0;
+    transform: translateY(16px);
+    transition: opacity 520ms var(--ease) calc(var(--i) * 75ms),
+      transform 640ms var(--ease) calc(var(--i) * 75ms);
+  }
+  .reveal-group.in > * {
+    opacity: 1;
+    transform: none;
+  }
+}

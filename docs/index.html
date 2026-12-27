@@ -1,0 +1,534 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Agent-Eyes — Stop taking screenshots to explain bugs to your AI agent</title>
+  <meta name="description" content="Portable AI agent skill that auto-inspects web apps (screenshots, DOM, console errors, failed network requests, overflow) and captures desktop or app windows across Linux, macOS, and Windows/WSL. Works with Antigravity, Claude Code, OpenAI Codex, and Cursor.">
+  <meta name="theme-color" content="#090A0D">
+  <meta property="og:title" content="Agent-Eyes — Give your AI agent eyes to inspect bugs automatically">
+  <meta property="og:description" content="Skip manual screenshots. Auto-inspect localhost/web apps or capture active desktop windows and redacted clipboard errors across Antigravity, Claude Code, Codex, and Cursor.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://danny19862025.github.io/agent-eyes/">
+  <link rel="canonical" href="https://danny19862025.github.io/agent-eyes/">
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="motion.css">
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+
+  <nav class="nav" aria-label="Primary">
+    <a href="#top" class="brand">
+      <img src="assets/favicon.svg" width="26" height="26" alt="">
+      <span>agent-eyes</span>
+    </a>
+    <div class="nav-links">
+      <a href="#pipeline">How it works</a>
+      <a href="#modes">Two modes</a>
+      <a href="#guide">Setup guide</a>
+      <a href="#scripts">Scripts</a>
+      <a href="#help">FAQ</a>
+    </div>
+    <div class="nav-actions">
+      <a href="https://github.com/danny19862025/agent-eyes" class="btn btn-ghost btn-sm">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+        <span>Star on GitHub</span>
+      </a>
+      <a href="#guide" class="btn btn-primary btn-sm">Install skill</a>
+    </div>
+  </nav>
+
+  <main id="main">
+    <header class="hero">
+      <div class="hero-copy">
+        <h1>Stop taking screenshots.<br><span>Let your AI see the bug.</span></h1>
+        <p class="lede">Instead of capturing, cropping, uploading, and explaining what broke, install one portable <strong>SKILL.md</strong>. Your agent inspects running <strong>web apps</strong> (screenshots, DOM, console, network) or grabs your <strong>active desktop window</strong> automatically — then verifies the fix visually.</p>
+        <div class="cta-row">
+          <a href="#guide" class="btn btn-primary">Install in 1 command</a>
+          <a href="https://github.com/danny19862025/agent-eyes" class="btn btn-ghost">Browse repo on GitHub</a>
+        </div>
+        <p class="hero-note">Works with <strong>Google Antigravity</strong>, <strong>Claude Code</strong>, <strong>OpenAI Codex</strong>, <strong>Cursor</strong>, and any agent that reads Markdown skills. Zero npm or pip installs required.</p>
+      </div>
+
+      <div class="scene">
+        <div class="term" role="img" aria-label="Terminal showing install.sh installing agent-eyes globally for Antigravity, Claude Code, and OpenAI Codex">
+          <div class="term-bar">
+            <span>terminal — install.sh</span>
+            <div class="term-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          </div>
+          <pre aria-hidden="true"><b>$</b> git clone https://github.com/danny19862025/agent-eyes.git
+<b>$</b> cd agent-eyes &amp;&amp; ./install.sh all
+
+<i>&gt;&gt;&gt;</i> Installed agent-eyes -&gt; ~/.gemini/config/skills/agent-eyes
+<i>&gt;&gt;&gt;</i> Installed agent-eyes -&gt; ~/.claude/skills/agent-eyes
+<i>&gt;&gt;&gt;</i> Installed agent-eyes -&gt; ~/.codex/skills/agent-eyes
+<span class="dim">Done! Ask your agent to inspect your app or active window.</span></pre>
+        </div>
+
+        <div class="lens-card" id="lens-demo" data-state="before">
+          <div class="lens-head">
+            <span class="lens-title">inspect_web.mjs — live audit preview</span>
+            <div class="lens-switch" role="group" aria-label="Preview state">
+              <button type="button" class="lens-btn" data-lens="before" aria-pressed="true">Before fix</button>
+              <button type="button" class="lens-btn" data-lens="after" aria-pressed="false">After fix</button>
+            </div>
+          </div>
+
+          <div class="lens-viewport">
+            <div class="mock-bar">
+              <span class="mock-url">http://localhost:5173/pricing</span>
+              <span class="status-pill status-err" id="lens-badge">3 issues detected</span>
+            </div>
+
+            <div class="mock-ui">
+              <div class="mock-img" id="lens-img">404 missing<br>hero.png</div>
+              <div class="mock-lines">
+                <div class="mock-bar-line"></div>
+                <div class="mock-bar-overflow" id="lens-overflow">&lt;table.pricing-grid&gt; +142px mobile overflow</div>
+              </div>
+            </div>
+
+            <div class="lens-metrics">
+              <div class="metric-box">
+                <span>Console</span>
+                <strong id="m-console">1 err</strong>
+              </div>
+              <div class="metric-box">
+                <span>Network</span>
+                <strong id="m-net">1 (404)</strong>
+              </div>
+              <div class="metric-box">
+                <span>Images</span>
+                <strong id="m-img">1 broken</strong>
+              </div>
+              <div class="metric-box">
+                <span>Overflow</span>
+                <strong id="m-overflow">142px</strong>
+              </div>
+            </div>
+
+            <div class="lens-trace">
+              <span id="lens-root">Root cause: <code>Hero.tsx:18</code> &amp; <code>pricing.css:42</code></span>
+              <span id="lens-shot">saved: desktop.png + mobile.png</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <dl class="specs">
+      <div><dt>Two capture modes</dt><dd>Web Auto-Inspect &amp; Desktop Capture</dd></div>
+      <div><dt>Agents supported</dt><dd>Antigravity, Claude, Codex, Cursor</dd></div>
+      <div><dt>Desktop platforms</dt><dd>Linux (Wayland/X11), macOS, Windows</dd></div>
+      <div><dt>Dependencies</dt><dd>Zero (Python 3 stdlib + Node 22)</dd></div>
+    </dl>
+
+    <section class="section wrap" id="pipeline">
+      <div class="section-head">
+        <h2>Four stages, zero manual screenshots.</h2>
+        <p class="lede">Every time you say something looks broken, the skill runs the same disciplined loop — from finding your running server to visually confirming the fix.</p>
+      </div>
+
+      <div class="pipeline-box">
+        <div class="stage-nav" role="tablist" aria-label="Agent-Eyes four stages">
+          <button type="button" class="stage-item" role="tab" aria-selected="true" data-stage="0">
+            <span class="stage-num">01</span>
+            <div>
+              <strong>Locate target &amp; context</strong>
+              <p>Finds running local dev ports, git diff, project scripts, and recent log errors before asking you anything.</p>
+            </div>
+          </button>
+          <button type="button" class="stage-item" role="tab" aria-selected="false" data-stage="1">
+            <span class="stage-num">02</span>
+            <div>
+              <strong>Capture evidence directly</strong>
+              <p>Opens the web app via CDP/DevTools or grabs your active window and redacted clipboard text.</p>
+            </div>
+          </button>
+          <button type="button" class="stage-item" role="tab" aria-selected="false" data-stage="2">
+            <span class="stage-num">03</span>
+            <div>
+              <strong>Diagnose with a Problem Brief</strong>
+              <p>Maps what the agent saw in the PNG plus console/network errors straight to the exact file and line.</p>
+            </div>
+          </button>
+          <button type="button" class="stage-item" role="tab" aria-selected="false" data-stage="3">
+            <span class="stage-num">04</span>
+            <div>
+              <strong>Verify fix visually &amp; clean up</strong>
+              <p>Re-captures after editing to confirm errors and overflow hit zero, then deletes temporary files.</p>
+            </div>
+          </button>
+        </div>
+
+        <div class="stage-preview" aria-live="polite">
+          <div>
+            <div class="stage-kicker" id="st-kicker">Stage 01 — Locate</div>
+            <h3 id="st-head">Auto-discover ports, git changes, and logs.</h3>
+            <p class="stage-preview-body" id="st-body">Runs collect_context.py in under a second so the agent knows which localhost port is live and what files changed recently — no copy-pasting URLs or stack info.</p>
+          </div>
+          <pre class="stage-console" id="st-code">$ python3 scripts/collect_context.py --cwd .
+
+{
+  "listening_ports": [{ "port": 5173, "process": "node", "likely_dev_server": true }],
+  "git": { "branch": "main", "modified_files": [" M src/components/Hero.tsx"] },
+  "display_available": true
+}</pre>
+          <div class="stage-foot">
+            <span class="stage-pill" id="st-metric">Output: ports + git diff + redacted logs</span>
+            <button type="button" class="copy-btn" id="st-tour-btn" aria-pressed="false">Pause tour</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="modes">
+      <div class="section-head">
+        <h2>Two capture modes, one skill.</h2>
+        <p class="lede">Switch between Mode 1 (web apps and dev servers) and Mode 2 (native desktop windows and clipboard errors) to see what the agent captures automatically.</p>
+      </div>
+
+      <div class="segmented" role="tablist" aria-label="Capture modes">
+        <button type="button" class="seg-btn" role="tab" id="tab-m1" aria-selected="true" aria-controls="panel-m1">Mode 1: Web &amp; App Auto-Inspect</button>
+        <button type="button" class="seg-btn" role="tab" id="tab-m2" aria-selected="false" aria-controls="panel-m2">Mode 2: Desktop &amp; Window Capture</button>
+      </div>
+
+      <div id="panel-m1" role="tabpanel" aria-labelledby="tab-m1">
+        <div class="mode-grid">
+          <div class="schematic">
+            <div class="schematic-head">
+              <span>mode-1 — inspect_web.mjs (CDP)</span>
+              <span>Node 22 + local Chrome</span>
+            </div>
+            <div class="schematic-body">
+              <div class="schematic-node">
+                <div class="schematic-node-top">
+                  <span class="schematic-node-title">01. Visual Captures</span>
+                  <span class="schematic-node-tag">PNG outputs</span>
+                </div>
+                <p>Saves <code>desktop.png</code> (1440x900), optional <code>mobile.png</code> (390x844), full scrollable height, and clipped <code>element.png</code> for any CSS selector.</p>
+              </div>
+              <div class="signal-grid">
+                <div class="signal-chip"><strong>Console &amp; JS</strong>Errors, warnings, uncaught stack traces</div>
+                <div class="signal-chip"><strong>Network</strong>HTTP 4xx/5xx &amp; transport failures</div>
+                <div class="signal-chip"><strong>DOM &amp; Layout</strong>Horizontal overflow offenders &amp; broken images</div>
+                <div class="signal-chip"><strong>Error Overlays</strong>Vite, Next.js, Webpack &amp; React overlays</div>
+              </div>
+              <div class="schematic-node">
+                <div class="schematic-node-top">
+                  <span class="schematic-node-title">02. Native MCP Priority</span>
+                  <span class="schematic-node-tag">Automatic</span>
+                </div>
+                <p>Uses Chrome DevTools MCP or a built-in browser tool first when available for multi-step clicks, then falls back to zero-dependency <code>inspect_web.mjs</code>.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <ol class="path-list">
+              <li>
+                <div>
+                  <h4>Tell the agent something looks wrong</h4>
+                  <p>Say what feels broken in plain English — or just pass your <code>localhost</code> URL or a CSS selector.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Agent opens the page and runs a full audit</h4>
+                  <p>It captures desktop and mobile screenshots alongside console errors, failed API requests, broken images, and overflow measurements.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Inspects pixels and code together</h4>
+                  <p>Reads the saved PNGs with its own vision and traces each error directly to the offending component or CSS rule.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Fixes and re-captures before replying</h4>
+                  <p>Runs a second pass into <code>.agent-eyes/after</code> to prove errors dropped to zero, then removes temporary files.</p>
+                </div>
+              </li>
+            </ol>
+
+            <div class="prompt-card">
+              <div class="prompt-head">
+                <span class="prompt-label">Copy-paste prompt (Mode 1)</span>
+                <button type="button" class="copy-btn" data-copy-target="prompt-m1">Copy</button>
+              </div>
+              <p id="prompt-m1">Use agent-eyes to inspect my running app on desktop and mobile, find any layout or console errors, fix them, and verify visually.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div id="panel-m2" role="tabpanel" aria-labelledby="tab-m2" hidden>
+        <div class="mode-grid">
+          <div class="schematic">
+            <div class="schematic-head">
+              <span>mode-2 — capture_desktop.py</span>
+              <span>Python 3 stdlib only</span>
+            </div>
+            <div class="schematic-body">
+              <div class="schematic-node">
+                <div class="schematic-node-top">
+                  <span class="schematic-node-title">01. Focused Window Capture</span>
+                  <span class="schematic-node-tag">Privacy first</span>
+                </div>
+                <p>Defaults to <code>--mode active</code> or a specific window via <code>--mode window --window "App"</code> instead of grabbing your entire desktop.</p>
+              </div>
+              <div class="signal-grid">
+                <div class="signal-chip"><strong>Linux Wayland</strong>grim + hyprctl/swaymsg, spectacle, gnome-screenshot</div>
+                <div class="signal-chip"><strong>Linux X11</strong>maim + xdotool, scrot, import, wmctrl</div>
+                <div class="signal-chip"><strong>macOS</strong>Built-in screencapture + Swift window lookup</div>
+                <div class="signal-chip"><strong>Windows &amp; WSL</strong>DPI-aware PowerShell + System.Drawing</div>
+              </div>
+              <div class="schematic-node">
+                <div class="schematic-node-top">
+                  <span class="schematic-node-title">02. Redacted Clipboard &amp; Delay</span>
+                  <span class="schematic-node-tag">Built in</span>
+                </div>
+                <p>Add <code>--clipboard</code> to grab copied stack traces (auto-redacting API keys &amp; tokens) or <code>--delay 3</code> to hover a broken menu first.</p>
+              </div>
+            </div>
+          </div>
+
+          <div>
+            <ol class="path-list">
+              <li>
+                <div>
+                  <h4>Keep the broken window open</h4>
+                  <p>No need to open a screenshot tool, draw arrows, save PNGs, or drag files into chat.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Agent captures the active or named window</h4>
+                  <p>Runs <code>capture_desktop.py --mode active --clipboard</code> (or lists open windows to pick the exact app).</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Sees the window and stack trace directly</h4>
+                  <p>Opens <code>capture.png</code> with vision, reads redacted <code>clipboard.txt</code>, and cross-checks recent git changes and logs.</p>
+                </div>
+              </li>
+              <li>
+                <div>
+                  <h4>Graceful headless fallback</h4>
+                  <p>If your agent runs inside a remote cloud VM without a display, it detects <code>headless</code> cleanly and switches to Mode 1 + logs.</p>
+                </div>
+              </li>
+            </ol>
+
+            <div class="prompt-card">
+              <div class="prompt-head">
+                <span class="prompt-label">Copy-paste prompt (Mode 2)</span>
+                <button type="button" class="copy-btn" data-copy-target="prompt-m2">Copy</button>
+              </div>
+              <p id="prompt-m2">Use agent-eyes to capture my active window and clipboard error in 3 seconds, tell me what is wrong, and fix it.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="guide">
+      <div class="section-head">
+        <h2>Step-by-step setup for every agent.</h2>
+        <p class="lede">Install once globally or drop into a project repository. Check off each step as you go — progress stays saved in your browser.</p>
+      </div>
+
+      <div class="guide-layout">
+        <aside class="guide-rail" aria-label="Setup progress">
+          <div>
+            <div class="progress-head">
+              <span>Setup progress</span>
+              <span id="progress-count">0 / 3</span>
+            </div>
+            <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+          </div>
+          <nav class="guide-nav" id="guide-nav">
+            <a href="#step-1">1. Clone the repository</a>
+            <a href="#step-2">2. Install for your AI agent</a>
+            <a href="#step-3">3. Run doctor &amp; first prompt</a>
+          </nav>
+        </aside>
+
+        <div class="guide-steps">
+          <article class="step-card" id="step-1" data-step="1">
+            <div class="step-top">
+              <div class="step-title-wrap">
+                <span class="step-num">01</span>
+                <h3>Clone the repository</h3>
+              </div>
+              <button type="button" class="done-btn" aria-pressed="false">Mark done</button>
+            </div>
+            <p>Download <code>agent-eyes</code> locally. No <code>npm install</code> or <code>pip install</code> step is required.</p>
+            <div class="code-block"><code id="cmd-clone">git clone https://github.com/danny19862025/agent-eyes.git
+cd agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd-clone">Copy</button></div>
+          </article>
+
+          <article class="step-card" id="step-2" data-step="2">
+            <div class="step-top">
+              <div class="step-title-wrap">
+                <span class="step-num">02</span>
+                <h3>Install for your AI agent</h3>
+              </div>
+              <button type="button" class="done-btn" aria-pressed="false">Mark done</button>
+            </div>
+            <p>Pick your AI coding agent below. On Windows PowerShell, use <code>.\install.ps1</code> with the same target name.</p>
+
+            <div class="agent-tabs" role="tablist" aria-label="AI agent install commands">
+              <button type="button" class="agent-tab" role="tab" id="at-all" aria-selected="true" aria-controls="ap-all">All (Global)</button>
+              <button type="button" class="agent-tab" role="tab" id="at-agy" aria-selected="false" aria-controls="ap-agy">Antigravity</button>
+              <button type="button" class="agent-tab" role="tab" id="at-claude" aria-selected="false" aria-controls="ap-claude">Claude Code</button>
+              <button type="button" class="agent-tab" role="tab" id="at-codex" aria-selected="false" aria-controls="ap-codex">OpenAI Codex</button>
+              <button type="button" class="agent-tab" role="tab" id="at-cursor" aria-selected="false" aria-controls="ap-cursor">Cursor</button>
+              <button type="button" class="agent-tab" role="tab" id="at-win" aria-selected="false" aria-controls="ap-win">Windows PS</button>
+            </div>
+
+            <div id="ap-all" role="tabpanel" aria-labelledby="at-all">
+              <div class="code-block"><code id="cmd-all">chmod +x install.sh
+./install.sh all</code><button type="button" class="copy-btn" data-copy-target="cmd-all">Copy</button></div>
+            </div>
+            <div id="ap-agy" role="tabpanel" aria-labelledby="at-agy" hidden>
+              <div class="code-block"><code id="cmd-agy">chmod +x install.sh
+./install.sh antigravity
+# Installs to ~/.gemini/config/skills/agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd-agy">Copy</button></div>
+            </div>
+            <div id="ap-claude" role="tabpanel" aria-labelledby="at-claude" hidden>
+              <div class="code-block"><code id="cmd-claude">chmod +x install.sh
+./install.sh claude
+# Installs to ~/.claude/skills/agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd-claude">Copy</button></div>
+            </div>
+            <div id="ap-codex" role="tabpanel" aria-labelledby="at-codex" hidden>
+              <div class="code-block"><code id="cmd-codex">chmod +x install.sh
+./install.sh codex
+# Installs to ~/.codex/skills/agent-eyes (or ./install.sh workspace)</code><button type="button" class="copy-btn" data-copy-target="cmd-codex">Copy</button></div>
+            </div>
+            <div id="ap-cursor" role="tabpanel" aria-labelledby="at-cursor" hidden>
+              <div class="code-block"><code id="cmd-cursor">chmod +x install.sh
+./install.sh cursor
+# Installs .cursor/rules/agent-eyes.mdc + .agents/skills/agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd-cursor">Copy</button></div>
+            </div>
+            <div id="ap-win" role="tabpanel" aria-labelledby="at-win" hidden>
+              <div class="code-block"><code id="cmd-win">.\install.ps1 all
+# Targets: antigravity | claude | codex | workspace | cursor | all</code><button type="button" class="copy-btn" data-copy-target="cmd-win">Copy</button></div>
+            </div>
+          </article>
+
+          <article class="step-card" id="step-3" data-step="3">
+            <div class="step-top">
+              <div class="step-title-wrap">
+                <span class="step-num">03</span>
+                <h3>Verify local capture tools &amp; start</h3>
+              </div>
+              <button type="button" class="done-btn" aria-pressed="false">Mark done</button>
+            </div>
+            <p>Check your OS display server and available screenshot binaries once, then open a fresh agent session.</p>
+            <div class="code-block"><code id="cmd-doctor">python3 skills/agent-eyes/scripts/capture_desktop.py --doctor</code><button type="button" class="copy-btn" data-copy-target="cmd-doctor">Copy</button></div>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="scripts">
+      <div class="section-head">
+        <h2>Zero-dependency scripts &amp; privacy guardrails.</h2>
+        <p class="lede">Every helper runs directly on Python 3 standard library or Node.js 22 native WebSocket — no background daemons, no third-party telemetry, no hidden uploads.</p>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Script</th>
+              <th>What it collects</th>
+              <th>Runtime requirements</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>scripts/inspect_web.mjs</code></td>
+              <td><code>desktop.png</code>, <code>mobile.png</code>, <code>element.png</code>, console errors &amp; warnings, uncaught JS exceptions, failed network requests, broken images, horizontal overflow offenders, and framework error overlays.</td>
+              <td>Node.js &gt;= 22 + Chrome / Chromium / Edge</td>
+            </tr>
+            <tr>
+              <td><code>scripts/capture_desktop.py</code></td>
+              <td>Active window, named window (<code>--window</code>), screen region, full screen, open window list (<code>--list-windows</code>), and redacted clipboard text (<code>--clipboard</code>).</td>
+              <td>Python 3 + native OS tool (<code>grim</code>/<code>maim</code>, <code>screencapture</code>, or PowerShell)</td>
+            </tr>
+            <tr>
+              <td><code>scripts/collect_context.py</code></td>
+              <td>Listening local dev server ports, current git branch, modified files, diff stat, recent commits, project scripts, and redacted log tails.</td>
+              <td>Python 3 stdlib only</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="guard-grid">
+        <div class="guard-card">
+          <h4>Active window first</h4>
+          <p>Desktop capture defaults to the focused window or a named app instead of full screen so private tabs and chat apps stay out of frame.</p>
+        </div>
+        <div class="guard-card">
+          <h4>Automatic secret redaction</h4>
+          <p>Clipboard text and tailed logs scrub Bearer tokens, API keys (<code>sk-</code>, <code>ghp_</code>, <code>AIza</code>, <code>AKIA</code>), private keys, and password strings before saving.</p>
+        </div>
+        <div class="guard-card">
+          <h4>Clean workspace after verify</h4>
+          <p>Temporary screenshots live under <code>.agent-eyes/</code> (gitignored) and are deleted once the post-fix verification pass completes.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="help">
+      <div class="section-head">
+        <h2>Frequently asked questions.</h2>
+      </div>
+      <div class="faq">
+        <details>
+          <summary>Do I need Playwright or Puppeteer installed for web inspection?</summary>
+          <p>No. <code>scripts/inspect_web.mjs</code> talks directly to your local Chrome, Chromium, or Edge binary over Chrome DevTools Protocol using Node.js 22’s built-in <code>WebSocket</code>. If your AI agent already has Chrome DevTools MCP or a built-in browser tool, the skill uses that first.</p>
+        </details>
+        <details>
+          <summary>What happens if my AI agent runs in a remote cloud VM or SSH session?</summary>
+          <p><code>capture_desktop.py</code> checks for <code>DISPLAY</code> / <code>WAYLAND_DISPLAY</code> and exits cleanly with <code>"status": "headless"</code> instead of crashing. The skill tells you in one line and automatically falls back to Mode 1 (<code>inspect_web.mjs</code>) and runtime/log inspection.</p>
+        </details>
+        <details>
+          <summary>Does desktop capture work on Windows and WSL?</summary>
+          <p>Yes. On Windows and inside WSL (via <code>powershell.exe</code>), <code>capture_desktop.py</code> uses built-in DPI-aware Win32 window bounds and <code>System.Drawing</code> — no extra binaries needed.</p>
+        </details>
+        <details>
+          <summary>Will it bypass macOS permissions, login walls, or CAPTCHAs?</summary>
+          <p>Never. On macOS, <code>screencapture</code> respects System Settings Screen Recording permissions. On the web, if <code>inspect_web.mjs</code> encounters a login wall or anti-bot challenge, it reports <code>blocked_challenge</code> and stops.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer wrap">
+    <p>Open source under the <a href="https://github.com/danny19862025/agent-eyes/blob/main/LICENSE">MIT License</a>. Built by <a href="https://danny19862025.github.io/">danny19862025</a>.</p>
+    <div class="footer-links">
+      <a href="https://github.com/danny19862025/agent-eyes" class="btn btn-ghost btn-sm">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.4l2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 16.3l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>
+        <span>Star on GitHub</span>
+      </a>
+      <a href="https://buymeacoffee.com/danny1986" class="btn btn-coffee btn-sm" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 8h1a4 4 0 0 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4Z"/><line x1="6" y1="2" x2="6" y2="4"/><line x1="10" y1="2" x2="10" y2="4"/><line x1="14" y1="2" x2="14" y2="4"/></svg>
+        <span>Buy me a coffee</span>
+      </a>
+    </div>
+  </footer>
+
+  <script src="app.js"></script>
+  <script src="motion.js"></script>
+</body>
+</html>
