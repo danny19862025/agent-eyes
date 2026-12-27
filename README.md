@@ -8,6 +8,8 @@ Instead of manually taking screenshots, cropping them, uploading them, and writi
 
 Works with **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, and any other AI coding agent that supports `SKILL.md` skills.
 
+![Agent-Eyes Architecture Overview](assets/overview-architecture.jpg)
+
 ---
 
 ## How It Works (Two Automatic Modes)
@@ -16,6 +18,14 @@ Works with **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**
 |---|---|---|
 | **Mode 1 — Web & App Auto-Inspect** | Your bug is in a web app, website, or `localhost:<port>` dev server | Opens the page itself, captures **desktop & mobile screenshots**, and collects **console errors**, **uncaught JS exceptions**, **failed network requests (4xx/5xx)**, **broken images**, **horizontal layout overflow**, and **Vite/Next/React error overlays**. |
 | **Mode 2 — Desktop, Window & Clipboard Auto-Capture** | Your bug is in a native desktop app, IDE, terminal, or window open on your computer | Automatically grabs your **active window** (or a specific window by name, or full screen), optionally reads **redacted clipboard error text**, and views the screenshot directly with its own vision — across **Linux (Wayland & X11)**, **macOS**, and **Windows / WSL**. |
+
+### Mode 1: Web & App Auto-Inspect
+
+![Mode 1 Web and App Auto-Inspect Workflow](assets/mode-1-web-inspect.jpg)
+
+### Mode 2: Desktop & Window Auto-Capture
+
+![Mode 2 Desktop and Window Capture Workflow](assets/mode-2-desktop-capture.jpg)
 
 Both modes run a disciplined **4-stage loop**:
 
@@ -125,6 +135,17 @@ agent-eyes/
 ├── README.md
 ├── install.sh
 ├── install.ps1
+├── assets/
+│   ├── overview-architecture.jpg
+│   ├── mode-1-web-inspect.jpg
+│   └── mode-2-desktop-capture.jpg
+├── docs/
+│   ├── index.html
+│   ├── styles.css
+│   ├── motion.css
+│   ├── app.js
+│   ├── motion.js
+│   └── assets/
 ├── examples/
 │   └── sample-problem-brief.md
 └── skills/

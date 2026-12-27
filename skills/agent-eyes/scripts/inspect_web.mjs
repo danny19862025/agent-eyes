@@ -193,9 +193,10 @@ const DOM_AUDIT_EXPR = (selectorJson) => `(() => {
 
   const brokenImages = [];
   for (const img of document.querySelectorAll("img")) {
-    if (img.complete && img.naturalWidth === 0) {
+    const srcAttr = (img.getAttribute("src") || "").trim();
+    if (srcAttr && img.complete && img.naturalWidth === 0) {
       brokenImages.push({
-        src: img.getAttribute("src") || "",
+        src: srcAttr,
         alt: img.getAttribute("alt") || "",
       });
     }

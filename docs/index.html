@@ -133,6 +133,16 @@
         <p class="lede">Every time you say something looks broken, the skill runs the same disciplined loop — from finding your running server to visually confirming the fix.</p>
       </div>
 
+      <figure class="diagram-frame diagram-frame--wide">
+        <button type="button" class="diagram-trigger" data-lightbox-src="assets/overview-architecture.jpg" data-lightbox-caption="Agent-Eyes Architecture — User Prompt -> SKILL.md + collect_context.py -> Mode 1 (Web Auto-Inspect) & Mode 2 (Desktop Capture) -> Problem Brief, Fix & Visual Verification">
+          <img src="assets/overview-architecture.jpg" width="1344" height="756" alt="Agent-Eyes architecture diagram showing a user prompt entering the Agent-Eyes skill with collect_context.py, branching into Mode 1 Web Auto-Inspect and Mode 2 Desktop Capture, and ending with a Problem Brief, code fix, and visual re-capture verification">
+          <span class="diagram-bar">
+            <span>Architecture overview — one skill, two capture modes, visual verification</span>
+            <span>Click to enlarge</span>
+          </span>
+        </button>
+      </figure>
+
       <div class="pipeline-box">
         <div class="stage-nav" role="tablist" aria-label="Agent-Eyes four stages">
           <button type="button" class="stage-item" role="tab" aria-selected="true" data-stage="0">
@@ -199,31 +209,43 @@
 
       <div id="panel-m1" role="tabpanel" aria-labelledby="tab-m1">
         <div class="mode-grid">
-          <div class="schematic">
-            <div class="schematic-head">
-              <span>mode-1 — inspect_web.mjs (CDP)</span>
-              <span>Node 22 + local Chrome</span>
-            </div>
-            <div class="schematic-body">
-              <div class="schematic-node">
-                <div class="schematic-node-top">
-                  <span class="schematic-node-title">01. Visual Captures</span>
-                  <span class="schematic-node-tag">PNG outputs</span>
-                </div>
-                <p>Saves <code>desktop.png</code> (1440x900), optional <code>mobile.png</code> (390x844), full scrollable height, and clipped <code>element.png</code> for any CSS selector.</p>
+          <div class="mode-visual">
+            <figure class="diagram-frame">
+              <button type="button" class="diagram-trigger" data-lightbox-src="assets/mode-1-web-inspect.jpg" data-lightbox-caption="Mode 1 Workflow — Locate App -> Capture Evidence -> Diagnose Code -> Verify Fix">
+                <img src="assets/mode-1-web-inspect.jpg" width="1344" height="756" alt="Four-step Mode 1 workflow diagram: 01 Locate App, 02 Capture Evidence, 03 Diagnose Code, 04 Verify Fix">
+                <span class="diagram-bar">
+                  <span>Mode 1 flow — Web &amp; App Auto-Inspect</span>
+                  <span>Enlarge</span>
+                </span>
+              </button>
+            </figure>
+
+            <div class="schematic">
+              <div class="schematic-head">
+                <span>mode-1 — inspect_web.mjs (CDP)</span>
+                <span>Node 22 + local Chrome</span>
               </div>
-              <div class="signal-grid">
-                <div class="signal-chip"><strong>Console &amp; JS</strong>Errors, warnings, uncaught stack traces</div>
-                <div class="signal-chip"><strong>Network</strong>HTTP 4xx/5xx &amp; transport failures</div>
-                <div class="signal-chip"><strong>DOM &amp; Layout</strong>Horizontal overflow offenders &amp; broken images</div>
-                <div class="signal-chip"><strong>Error Overlays</strong>Vite, Next.js, Webpack &amp; React overlays</div>
-              </div>
-              <div class="schematic-node">
-                <div class="schematic-node-top">
-                  <span class="schematic-node-title">02. Native MCP Priority</span>
-                  <span class="schematic-node-tag">Automatic</span>
+              <div class="schematic-body">
+                <div class="schematic-node">
+                  <div class="schematic-node-top">
+                    <span class="schematic-node-title">01. Visual Captures</span>
+                    <span class="schematic-node-tag">PNG outputs</span>
+                  </div>
+                  <p>Saves <code>desktop.png</code> (1440x900), optional <code>mobile.png</code> (390x844), full scrollable height, and clipped <code>element.png</code> for any CSS selector.</p>
                 </div>
-                <p>Uses Chrome DevTools MCP or a built-in browser tool first when available for multi-step clicks, then falls back to zero-dependency <code>inspect_web.mjs</code>.</p>
+                <div class="signal-grid">
+                  <div class="signal-chip"><strong>Console &amp; JS</strong>Errors, warnings, uncaught stack traces</div>
+                  <div class="signal-chip"><strong>Network</strong>HTTP 4xx/5xx &amp; transport failures</div>
+                  <div class="signal-chip"><strong>DOM &amp; Layout</strong>Horizontal overflow offenders &amp; broken images</div>
+                  <div class="signal-chip"><strong>Error Overlays</strong>Vite, Next.js, Webpack &amp; React overlays</div>
+                </div>
+                <div class="schematic-node">
+                  <div class="schematic-node-top">
+                    <span class="schematic-node-title">02. Native MCP Priority</span>
+                    <span class="schematic-node-tag">Automatic</span>
+                  </div>
+                  <p>Uses Chrome DevTools MCP or a built-in browser tool first when available for multi-step clicks, then falls back to zero-dependency <code>inspect_web.mjs</code>.</p>
+                </div>
               </div>
             </div>
           </div>
@@ -269,31 +291,43 @@
 
       <div id="panel-m2" role="tabpanel" aria-labelledby="tab-m2" hidden>
         <div class="mode-grid">
-          <div class="schematic">
-            <div class="schematic-head">
-              <span>mode-2 — capture_desktop.py</span>
-              <span>Python 3 stdlib only</span>
-            </div>
-            <div class="schematic-body">
-              <div class="schematic-node">
-                <div class="schematic-node-top">
-                  <span class="schematic-node-title">01. Focused Window Capture</span>
-                  <span class="schematic-node-tag">Privacy first</span>
-                </div>
-                <p>Defaults to <code>--mode active</code> or a specific window via <code>--mode window --window "App"</code> instead of grabbing your entire desktop.</p>
+          <div class="mode-visual">
+            <figure class="diagram-frame">
+              <button type="button" class="diagram-trigger" data-lightbox-src="assets/mode-2-desktop-capture.jpg" data-lightbox-caption="Mode 2 Workflow — Select Window -> Native Capture -> Agent Vision -> Verify & Clean">
+                <img src="assets/mode-2-desktop-capture.jpg" width="1344" height="756" alt="Four-step Mode 2 workflow diagram: 01 Select Window, 02 Native Capture, 03 Agent Vision, 04 Verify and Clean">
+                <span class="diagram-bar">
+                  <span>Mode 2 flow — Desktop &amp; Window Capture</span>
+                  <span>Enlarge</span>
+                </span>
+              </button>
+            </figure>
+
+            <div class="schematic">
+              <div class="schematic-head">
+                <span>mode-2 — capture_desktop.py</span>
+                <span>Python 3 stdlib only</span>
               </div>
-              <div class="signal-grid">
-                <div class="signal-chip"><strong>Linux Wayland</strong>grim + hyprctl/swaymsg, spectacle, gnome-screenshot</div>
-                <div class="signal-chip"><strong>Linux X11</strong>maim + xdotool, scrot, import, wmctrl</div>
-                <div class="signal-chip"><strong>macOS</strong>Built-in screencapture + Swift window lookup</div>
-                <div class="signal-chip"><strong>Windows &amp; WSL</strong>DPI-aware PowerShell + System.Drawing</div>
-              </div>
-              <div class="schematic-node">
-                <div class="schematic-node-top">
-                  <span class="schematic-node-title">02. Redacted Clipboard &amp; Delay</span>
-                  <span class="schematic-node-tag">Built in</span>
+              <div class="schematic-body">
+                <div class="schematic-node">
+                  <div class="schematic-node-top">
+                    <span class="schematic-node-title">01. Focused Window Capture</span>
+                    <span class="schematic-node-tag">Privacy first</span>
+                  </div>
+                  <p>Defaults to <code>--mode active</code> or a specific window via <code>--mode window --window "App"</code> instead of grabbing your entire desktop.</p>
                 </div>
-                <p>Add <code>--clipboard</code> to grab copied stack traces (auto-redacting API keys &amp; tokens) or <code>--delay 3</code> to hover a broken menu first.</p>
+                <div class="signal-grid">
+                  <div class="signal-chip"><strong>Linux Wayland</strong>grim + hyprctl/swaymsg, spectacle, gnome-screenshot</div>
+                  <div class="signal-chip"><strong>Linux X11</strong>maim + xdotool, scrot, import, wmctrl</div>
+                  <div class="signal-chip"><strong>macOS</strong>Built-in screencapture + Swift window lookup</div>
+                  <div class="signal-chip"><strong>Windows &amp; WSL</strong>DPI-aware PowerShell + System.Drawing</div>
+                </div>
+                <div class="schematic-node">
+                  <div class="schematic-node-top">
+                    <span class="schematic-node-title">02. Redacted Clipboard &amp; Delay</span>
+                    <span class="schematic-node-tag">Built in</span>
+                  </div>
+                  <p>Add <code>--clipboard</code> to grab copied stack traces (auto-redacting API keys &amp; tokens) or <code>--delay 3</code> to hover a broken menu first.</p>
+                </div>
               </div>
             </div>
           </div>
@@ -527,6 +561,14 @@ cd agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd
       </a>
     </div>
   </footer>
+
+  <dialog class="lightbox" id="lightbox" aria-labelledby="lightbox-caption">
+    <div class="lightbox-bar">
+      <span id="lightbox-caption">Diagram preview</span>
+      <button type="button" class="btn btn-ghost btn-sm" id="lightbox-close">Close</button>
+    </div>
+    <div class="lightbox-body" id="lightbox-body"></div>
+  </dialog>
 
   <script src="app.js"></script>
   <script src="motion.js"></script>

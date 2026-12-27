@@ -331,4 +331,38 @@ $ rm -rf .agent-eyes`,
     );
     guideSections.forEach((sec) => observer.observe(sec));
   }
+
+  // 7. Diagram Lightbox Dialog
+  const dialog = document.getElementById("lightbox");
+  const dialogBody = document.getElementById("lightbox-body");
+  const dialogCaption = document.getElementById("lightbox-caption");
+  const dialogClose = document.getElementById("lightbox-close");
+
+  if (dialog && dialogBody && dialogCaption) {
+    document.querySelectorAll("[data-lightbox-src]").forEach((trigger) => {
+      trigger.addEventListener("click", () => {
+        const src = trigger.getAttribute("data-lightbox-src");
+        const caption = trigger.getAttribute("data-lightbox-caption") || "Diagram preview";
+        const thumb = trigger.querySelector("img");
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = thumb ? thumb.alt : caption;
+        dialogBody.replaceChildren(img);
+        dialogCaption.textContent = caption;
+        if (typeof dialog.showModal === "function") {
+          dialog.showModal();
+        }
+      });
+    });
+
+    if (dialogClose) {
+      dialogClose.addEventListener("click", () => dialog.close());
+    }
+    dialog.addEventListener("click", (e) => {
+      if (e.target === dialog) dialog.close();
+    });
+    dialog.addEventListener("close", () => {
+      dialogBody.replaceChildren();
+    });
+  }
 })();
