@@ -444,16 +444,17 @@ cd agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd
             <div id="ap-codex" role="tabpanel" aria-labelledby="at-codex" hidden>
               <div class="code-block"><code id="cmd-codex">chmod +x install.sh
 ./install.sh codex
-# Installs to ~/.codex/skills/agent-eyes (or ./install.sh workspace)</code><button type="button" class="copy-btn" data-copy-target="cmd-codex">Copy</button></div>
+# Installs to ~/.codex/skills/agent-eyes (or ./install.sh workspace ~/code/my-app)</code><button type="button" class="copy-btn" data-copy-target="cmd-codex">Copy</button></div>
             </div>
             <div id="ap-cursor" role="tabpanel" aria-labelledby="at-cursor" hidden>
               <div class="code-block"><code id="cmd-cursor">chmod +x install.sh
-./install.sh cursor
+./install.sh cursor ~/code/my-app
 # Installs .cursor/rules/agent-eyes.mdc + .agents/skills/agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd-cursor">Copy</button></div>
             </div>
             <div id="ap-win" role="tabpanel" aria-labelledby="at-win" hidden>
               <div class="code-block"><code id="cmd-win">.\install.ps1 all
-# Targets: antigravity | claude | codex | workspace | cursor | all</code><button type="button" class="copy-btn" data-copy-target="cmd-win">Copy</button></div>
+# Targets: antigravity | claude | codex | workspace | cursor | all
+# For one project: .\install.ps1 workspace C:\code\my-app</code><button type="button" class="copy-btn" data-copy-target="cmd-win">Copy</button></div>
             </div>
           </article>
 
@@ -490,8 +491,13 @@ cd agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd
           <tbody>
             <tr>
               <td><code>scripts/inspect_web.mjs</code></td>
-              <td><code>desktop.png</code>, <code>mobile.png</code>, <code>element.png</code>, console errors &amp; warnings, uncaught JS exceptions, failed network requests, broken images, horizontal overflow offenders, and framework error overlays.</td>
+              <td><code>desktop.png</code>, <code>mobile.png</code>, <code>element.png</code>, console errors &amp; warnings, uncaught JS exceptions, failed network requests, broken images, horizontal overflow offenders, framework error overlays, and basic accessibility issues. Can click, type, and wait first (<code>--click</code>, <code>--type</code>, <code>--wait-for</code>), and fail a CI job (<code>--fail-on</code>).</td>
               <td>Node.js &gt;= 22 + Chrome / Chromium / Edge</td>
+            </tr>
+            <tr>
+              <td><code>scripts/compare_runs.mjs</code></td>
+              <td>Fixed, new, and remaining issues between two captures, plus screenshot diffs with changed pixels in red.</td>
+              <td>Node.js &gt;= 22.2</td>
             </tr>
             <tr>
               <td><code>scripts/capture_desktop.py</code></td>
