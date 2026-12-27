@@ -25,37 +25,10 @@ import time
 from pathlib import Path
 from typing import Any
 
-
-SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[^\s\"']+"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(bearer\s+)[A-Za-z0-9\-._~+/]+=*"), r"\1[REDACTED]"),
-    (re.compile(r"\b(sk-[A-Za-z0-9_-]{16,})\b"), "[REDACTED_API_KEY]"),
-    (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,})\b"), "[REDACTED_GITHUB_TOKEN]"),
-    (re.compile(r"\b(github_pat_[A-Za-z0-9_]{20,})\b"), "[REDACTED_GITHUB_TOKEN]"),
-    (re.compile(r"\b(AIza[0-9A-Za-z\-_]{30,})\b"), "[REDACTED_GOOGLE_KEY]"),
-    (re.compile(r"\b(AKIA[0-9A-Z]{16})\b"), "[REDACTED_AWS_KEY]"),
-    (re.compile(r"\b(xox[baprs]-[0-9A-Za-z-]{10,})\b"), "[REDACTED_SLACK_TOKEN]"),
-    (
-        re.compile(
-            r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----"
-        ),
-        "[REDACTED_PRIVATE_KEY]",
-    ),
-    (
-        re.compile(
-            r"(?i)\b(api[_-]?key|secret|token|password|passwd|pwd)\s*([:=])\s*([^\s\"'`,;]{6,})"
-        ),
-        r"\1\2[REDACTED]",
-    ),
-]
+from redaction import redact_secrets
 
 
-def redact_secrets(text: str) -> str:
-    """Redact common API keys, bearer tokens, private keys, and passwords."""
-    redacted = text
-    for pattern, replacement in SECRET_PATTERNS:
-        redacted = pattern.sub(replacement, redacted)
-    return redacted
+NOT_WIDENED = "Nothing was captured. Use --mode full if capturing the whole screen is acceptable."
 
 
 def is_wsl() -> bool:
@@ -110,15 +83,38 @@ def run_cmd(
     cmd: list[str],
     *,
     timeout: int = 15,
-    capture_output: bool = True,
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
-    return subprocess.run(
-        cmd,
-        text=True,
-        capture_output=capture_output,
-        timeout=timeout,
-        check=False,
-    )
+    try:
+        return subprocess.run(
+            cmd,
+            text=True,
+            errors="replace",
+            capture_output=True,
+            timeout=timeout,
+            env=env,
+            check=False,
+        )
+    except subprocess.TimeoutExpired:
+        return subprocess.CompletedProcess(cmd, 124, "", f"{cmd[0]} timed out after {timeout}s")
+    except OSError as exc:
+        return subprocess.CompletedProcess(cmd, 127, "", str(exc))
+
+
+def first_successful_capture(
+    candidates: list[tuple[str, list[str]]], out_file: Path
+) -> tuple[str | None, str]:
+    """Run installed tools in order; return the backend that worked, or the collected errors."""
+    errors: list[str] = []
+    for backend, cmd in candidates:
+        if not shutil.which(cmd[0]):
+            continue
+        proc = run_cmd(cmd)
+        if proc.returncode == 0 and out_file.exists():
+            return backend, ""
+        out_file.unlink(missing_ok=True)
+        errors.append(f"{backend}: {proc.stderr.strip() or 'capture failed'}")
+    return None, "; ".join(errors)
 
 
 def ps_executable() -> str | None:
@@ -139,9 +135,64 @@ def to_windows_path(path: Path, wsl: bool) -> str:
     return resolved
 
 
-# ---------------------------------------------------------------------------
-# Window listing
-# ---------------------------------------------------------------------------
+def hyprland_windows() -> list[dict[str, Any]] | None:
+    """Windows known to Hyprland, or None when it is not the running compositor."""
+    if not shutil.which("hyprctl"):
+        return None
+    clients = run_cmd(["hyprctl", "clients", "-j"])
+    if clients.returncode != 0:
+        return None
+    active = run_cmd(["hyprctl", "activewindow", "-j"])
+    try:
+        active_id = json.loads(active.stdout).get("address") if active.returncode == 0 else None
+        return [
+            {
+                "id": str(c.get("address", "")),
+                "app": str(c.get("class", "")),
+                "title": str(c.get("title", "")),
+                "focused": active_id is not None and c.get("address") == active_id,
+                "geometry": [*c.get("at", [0, 0]), *c.get("size", [0, 0])],
+            }
+            for c in json.loads(clients.stdout)
+        ]
+    except json.JSONDecodeError:
+        return None
+
+
+def sway_windows() -> list[dict[str, Any]] | None:
+    """Windows known to Sway, or None when it is not the running compositor."""
+    if not shutil.which("swaymsg"):
+        return None
+    proc = run_cmd(["swaymsg", "-t", "get_tree"])
+    if proc.returncode != 0:
+        return None
+    try:
+        pending = [json.loads(proc.stdout)]
+    except json.JSONDecodeError:
+        return None
+    windows: list[dict[str, Any]] = []
+    while pending:
+        node = pending.pop()
+        # Only real windows have a pid; workspaces and containers can share an app's name.
+        if node.get("pid") and node.get("name"):
+            rect = node.get("rect") or {}
+            app = node.get("app_id") or (node.get("window_properties") or {}).get("class", "")
+            windows.append(
+                {
+                    "id": str(node.get("id", "")),
+                    "app": str(app),
+                    "title": str(node["name"]),
+                    "focused": bool(node.get("focused", False)),
+                    "geometry": [rect.get(k, 0) for k in ("x", "y", "width", "height")],
+                }
+            )
+        pending.extend(reversed(node.get("nodes", []) + node.get("floating_nodes", [])))
+    return windows
+
+
+def wayland_windows() -> list[dict[str, Any]] | None:
+    windows = hyprland_windows()
+    return windows if windows is not None else sway_windows()
 
 
 def list_windows(env: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
@@ -210,62 +261,11 @@ def list_windows(env: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
         return windows, warnings
 
     if ds == "wayland":
-        if shutil.which("hyprctl"):
-            proc = run_cmd(["hyprctl", "clients", "-j"])
-            if proc.returncode == 0:
-                try:
-                    for c in json.loads(proc.stdout):
-                        windows.append(
-                            {
-                                "id": str(c.get("address", "")),
-                                "app": str(c.get("class", "")),
-                                "title": str(c.get("title", "")),
-                                "geometry": [
-                                    c.get("at", [0, 0])[0],
-                                    c.get("at", [0, 0])[1],
-                                    c.get("size", [0, 0])[0],
-                                    c.get("size", [0, 0])[1],
-                                ],
-                            }
-                        )
-                    return windows, warnings
-                except Exception:
-                    pass
-        if shutil.which("swaymsg"):
-            proc = run_cmd(["swaymsg", "-t", "get_tree"])
-            if proc.returncode == 0:
-                try:
-                    tree = json.loads(proc.stdout)
-
-                    def walk(node: dict[str, Any]) -> None:
-                        if node.get("pid") and node.get("name"):
-                            rect = node.get("rect") or {}
-                            windows.append(
-                                {
-                                    "id": str(node.get("id", "")),
-                                    "app": str(
-                                        node.get("app_id")
-                                        or (node.get("window_properties") or {}).get("class", "")
-                                    ),
-                                    "title": str(node.get("name", "")),
-                                    "focused": bool(node.get("focused", False)),
-                                    "geometry": [
-                                        rect.get("x", 0),
-                                        rect.get("y", 0),
-                                        rect.get("width", 0),
-                                        rect.get("height", 0),
-                                    ],
-                                }
-                            )
-                        for child in node.get("nodes", []) + node.get("floating_nodes", []):
-                            walk(child)
-
-                    walk(tree)
-                    return windows, warnings
-                except Exception:
-                    pass
+        found = wayland_windows()
+        if found is not None:
+            return found, warnings
         warnings.append(
-            "Wayland compositor does not expose a generic window list tool (hyprctl/swaymsg not found). "
+            "Wayland compositor does not expose a generic window list tool (needs Hyprland or Sway). "
             "Use --mode active or --mode full."
         )
         return windows, warnings
@@ -300,11 +300,6 @@ def list_windows(env: dict[str, Any]) -> tuple[list[dict[str, Any]], list[str]]:
     return windows, warnings
 
 
-# ---------------------------------------------------------------------------
-# Clipboard capture (with secret redaction)
-# ---------------------------------------------------------------------------
-
-
 def read_clipboard(env: dict[str, Any]) -> tuple[str | None, str | None]:
     ds = env["display_server"]
     cmds: list[list[str]] = []
@@ -315,7 +310,7 @@ def read_clipboard(env: dict[str, Any]) -> tuple[str | None, str | None]:
         if ps:
             cmds = [[ps, "-NoProfile", "-Command", "Get-Clipboard -Raw"]]
     elif ds == "wayland":
-        cmds = [["wl-paste", "--no-newline"], ["xclip", "-o", "-selection", "clipboard"]]
+        cmds = [["wl-paste", "--no-newline", "--type", "text"], ["xclip", "-o", "-selection", "clipboard"]]
     elif ds == "x11":
         cmds = [["xclip", "-o", "-selection", "clipboard"], ["xsel", "--clipboard", "--output"]]
 
@@ -323,21 +318,17 @@ def read_clipboard(env: dict[str, Any]) -> tuple[str | None, str | None]:
         if not shutil.which(cmd[0]):
             continue
         proc = run_cmd(cmd, timeout=5)
-        if proc.returncode == 0:
+        # An image or other binary clipboard decodes to NULs or replacement characters.
+        if proc.returncode == 0 and proc.stdout and not re.search("[\0\ufffd]", proc.stdout):
             return redact_secrets(proc.stdout), None
-    return None, "No clipboard utility available or clipboard is empty."
-
-
-# ---------------------------------------------------------------------------
-# Screen / Window capture
-# ---------------------------------------------------------------------------
+    return None, "Clipboard has no readable text, or no clipboard utility is available."
 
 
 def capture_windows(
     out_file: Path,
     mode: str,
     window_query: str | None,
-    region: str | None,
+    region: list[int] | None,
     wsl: bool,
 ) -> tuple[bool, str, str, dict[str, Any]]:
     ps = ps_executable()
@@ -348,10 +339,7 @@ def capture_windows(
     safe_query = (window_query or "").replace("'", "''")
 
     if region:
-        parts = [int(p.strip()) for p in region.split(",")]
-        if len(parts) != 4:
-            return False, "powershell", "--region must be x,y,w,h", {}
-        rx, ry, rw, rh = parts
+        rx, ry, rw, rh = region
         ps_script = f"""
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -AssemblyName System.Drawing
@@ -434,13 +422,13 @@ $g.Dispose(); $bmp.Dispose()
 
 
 def capture_macos(
-    out_file: Path, mode: str, window_query: str | None, region: str | None
+    out_file: Path, mode: str, window_query: str | None, region: list[int] | None
 ) -> tuple[bool, str, str, dict[str, Any]]:
     if not shutil.which("screencapture"):
         return False, "screencapture", "macOS screencapture binary not found.", {}
 
     if region:
-        proc = run_cmd(["screencapture", "-x", "-R", region, str(out_file)])
+        proc = run_cmd(["screencapture", "-x", "-R", ",".join(map(str, region)), str(out_file)])
         if proc.returncode == 0 and out_file.exists():
             return True, "screencapture", "", {"region": region}
         return False, "screencapture", proc.stderr.strip() or "Region capture failed.", {}
@@ -451,7 +439,6 @@ def capture_macos(
             return True, "screencapture", "", {}
         return False, "screencapture", proc.stderr.strip() or "Full capture failed.", {}
 
-    # Active or named window: resolve CGWindowID via Swift one-liner if available, else fallback to full.
     target_query = (window_query or "").lower()
     if shutil.which("swift"):
         swift_code = (
@@ -472,15 +459,8 @@ def capture_macos(
             "  }\n"
             "}\n"
         )
-        env = dict(os.environ)
-        env["AGENT_EYES_QUERY"] = target_query
-        probe = subprocess.run(
-            ["swift", "-e", swift_code],
-            text=True,
-            capture_output=True,
-            timeout=15,
-            env=env,
-            check=False,
+        probe = run_cmd(
+            ["swift", "-e", swift_code], env={**os.environ, "AGENT_EYES_QUERY": target_query}
         )
         if probe.returncode == 0 and probe.stdout.strip():
             wid, owner, title = (probe.stdout.strip().split("\t") + ["", ""])[:3]
@@ -488,200 +468,147 @@ def capture_macos(
             if cap.returncode == 0 and out_file.exists():
                 return True, "screencapture-window", "", {"window_id": wid, "app": owner, "title": title}
 
-    # Graceful fallback to full screen if window lookup unavailable
-    proc = run_cmd(["screencapture", "-x", str(out_file)])
-    if proc.returncode == 0 and out_file.exists():
-        return (
-            True,
-            "screencapture-fallback-full",
-            "Window ID lookup unavailable; captured full screen instead.",
-            {},
-        )
+    target = f"a window matching '{window_query}'" if window_query else "the active window"
     return (
         False,
         "screencapture",
-        proc.stderr.strip()
-        or "screencapture failed (check System Settings -> Privacy & Security -> Screen Recording).",
+        f"Could not capture {target} (needs `swift` from the Xcode command line tools and "
+        f"Screen Recording permission). {NOT_WIDENED}",
         {},
     )
 
 
 def capture_linux_wayland(
-    out_file: Path, mode: str, window_query: str | None, region: str | None
+    out_file: Path, mode: str, window_query: str | None, region: list[int] | None
 ) -> tuple[bool, str, str, dict[str, Any]]:
-    meta: dict[str, Any] = {}
-
-    if region and shutil.which("grim"):
-        x, y, w, h = [p.strip() for p in region.split(",")]
-        proc = run_cmd(["grim", "-g", f"{x},{y} {w}x{h}", str(out_file)])
-        if proc.returncode == 0 and out_file.exists():
-            return True, "grim-region", "", {"region": region}
-
-    if mode in ("active", "window") and shutil.which("grim"):
-        geom = None
-        if mode == "active" and shutil.which("hyprctl"):
-            p = run_cmd(["hyprctl", "activewindow", "-j"])
-            if p.returncode == 0:
-                try:
-                    data = json.loads(p.stdout)
-                    at = data.get("at") or [0, 0]
-                    sz = data.get("size") or [0, 0]
-                    if sz[0] > 0 and sz[1] > 0:
-                        geom = f"{at[0]},{at[1]} {sz[0]}x{sz[1]}"
-                        meta = {"app": data.get("class", ""), "title": data.get("title", "")}
-                except Exception:
-                    pass
-        elif mode == "window" and window_query and shutil.which("hyprctl"):
-            p = run_cmd(["hyprctl", "clients", "-j"])
-            if p.returncode == 0:
-                try:
-                    q = window_query.lower()
-                    for c in json.loads(p.stdout):
-                        if q in str(c.get("title", "")).lower() or q in str(c.get("class", "")).lower():
-                            at = c.get("at") or [0, 0]
-                            sz = c.get("size") or [0, 0]
-                            if sz[0] > 0 and sz[1] > 0:
-                                geom = f"{at[0]},{at[1]} {sz[0]}x{sz[1]}"
-                                meta = {"app": c.get("class", ""), "title": c.get("title", "")}
-                                break
-                except Exception:
-                    pass
-        elif shutil.which("swaymsg"):
-            p = run_cmd(["swaymsg", "-t", "get_tree"])
-            if p.returncode == 0:
-                try:
-                    q = (window_query or "").lower()
-                    found: dict[str, Any] | None = None
-
-                    def walk(node: dict[str, Any]) -> None:
-                        nonlocal found
-                        if found is not None:
-                            return
-                        if mode == "active" and node.get("focused"):
-                            found = node
-                            return
-                        if mode == "window" and q:
-                            title = str(node.get("name", "")).lower()
-                            app = str(node.get("app_id", "")).lower()
-                            if q in title or q in app:
-                                found = node
-                                return
-                        for ch in node.get("nodes", []) + node.get("floating_nodes", []):
-                            walk(ch)
-
-                    walk(json.loads(p.stdout))
-                    if found and found.get("rect"):
-                        r = found["rect"]
-                        geom = f"{r['x']},{r['y']} {r['width']}x{r['height']}"
-                        meta = {"app": found.get("app_id", ""), "title": found.get("name", "")}
-                except Exception:
-                    pass
-
-        if geom:
-            proc = run_cmd(["grim", "-g", geom, str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "grim-window", "", meta
-
-    if mode == "active":
-        if shutil.which("spectacle"):
-            proc = run_cmd(["spectacle", "-a", "-b", "-n", "-o", str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "spectacle-active", "", meta
-        if shutil.which("gnome-screenshot"):
-            proc = run_cmd(["gnome-screenshot", "-w", "-f", str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "gnome-screenshot-active", "", meta
-
-    # Full screen or fallback
-    for name, cmd in (
-        ("grim", ["grim", str(out_file)]),
-        ("spectacle", ["spectacle", "-f", "-b", "-n", "-o", str(out_file)]),
-        ("gnome-screenshot", ["gnome-screenshot", "-f", str(out_file)]),
-    ):
-        if shutil.which(cmd[0]):
-            proc = run_cmd(cmd)
-            if proc.returncode == 0 and out_file.exists():
-                note = "" if mode == "full" else "Active window geometry unavailable; captured full screen."
-                return True, name, note, meta
-
-    return (
-        False,
-        "none",
-        "No Wayland screenshot tool found. Install grim (wlroots/Hyprland/Sway), spectacle (KDE), or gnome-screenshot (GNOME).",
-        {},
-    )
-
-
-def capture_linux_x11(
-    out_file: Path, mode: str, window_query: str | None, region: str | None
-) -> tuple[bool, str, str, dict[str, Any]]:
+    out = str(out_file)
     meta: dict[str, Any] = {}
 
     if region:
-        x, y, w, h = [p.strip() for p in region.split(",")]
-        if shutil.which("maim"):
-            proc = run_cmd(["maim", "-g", f"{w}x{h}+{x}+{y}", str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "maim-region", "", {"region": region}
-        if shutil.which("import"):
-            proc = run_cmd(["import", "-window", "root", "-crop", f"{w}x{h}+{x}+{y}", str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "imagemagick-region", "", {"region": region}
+        x, y, w, h = region
+        candidates = [("grim-region", ["grim", "-g", f"{x},{y} {w}x{h}", out])]
+        meta = {"region": region}
+        failure = f"Region capture failed (needs grim). {NOT_WIDENED}"
+    elif mode == "full":
+        candidates = [
+            ("grim", ["grim", out]),
+            ("spectacle", ["spectacle", "-f", "-b", "-n", "-o", out]),
+            ("gnome-screenshot", ["gnome-screenshot", "-f", out]),
+        ]
+        failure = (
+            "No working Wayland screenshot tool. Install grim (wlroots/Hyprland/Sway), "
+            "spectacle (KDE), or gnome-screenshot (GNOME)."
+        )
+    else:
+        candidates = []
+        window = find_window(wayland_windows() or [], window_query if mode == "window" else None)
+        if window:
+            x, y, w, h = window["geometry"]
+            candidates.append(("grim-window", ["grim", "-g", f"{x},{y} {w}x{h}", out]))
+            meta = {"app": window["app"], "title": window["title"]}
+        if mode == "active":
+            candidates += [
+                ("spectacle-active", ["spectacle", "-a", "-b", "-n", "-o", out]),
+                ("gnome-screenshot-active", ["gnome-screenshot", "-w", "-f", out]),
+            ]
+            failure = f"Could not capture the active window. {NOT_WIDENED}"
+        else:
+            failure = (
+                f"No window matching '{window_query}' could be captured "
+                f"(named windows need Hyprland or Sway, plus grim). {NOT_WIDENED}"
+            )
 
-    target_wid: str | None = None
-    if mode == "window" and window_query and shutil.which("xdotool"):
-        p = run_cmd(["xdotool", "search", "--onlyvisible", "--name", window_query])
-        if p.returncode == 0 and p.stdout.strip():
-            target_wid = p.stdout.strip().splitlines()[0]
-    elif mode == "active" and shutil.which("xdotool"):
-        p = run_cmd(["xdotool", "getactivewindow"])
-        if p.returncode == 0 and p.stdout.strip():
-            target_wid = p.stdout.strip()
+    backend, errors = first_successful_capture(candidates, out_file)
+    if backend:
+        return True, backend, "", meta
+    return False, "none", f"{failure} {errors}".strip(), {}
 
-    if target_wid:
-        if shutil.which("xdotool"):
-            title_p = run_cmd(["xdotool", "getwindowname", target_wid])
-            if title_p.returncode == 0:
-                meta = {"window_id": target_wid, "title": title_p.stdout.strip()}
-        if shutil.which("maim"):
-            proc = run_cmd(["maim", "-i", target_wid, str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "maim-window", "", meta
-        if shutil.which("import"):
-            proc = run_cmd(["import", "-window", target_wid, str(out_file)])
-            if proc.returncode == 0 and out_file.exists():
-                return True, "imagemagick-window", "", meta
 
+def find_window(windows: list[dict[str, Any]], query: str | None) -> dict[str, Any] | None:
+    """First on-screen window whose title or app contains query, or the focused one without a query."""
+    for window in windows:
+        _, _, width, height = window["geometry"]
+        if width <= 0 or height <= 0:
+            continue
+        if query is None:
+            matches = window["focused"]
+        else:
+            matches = query.lower() in f"{window['title']}\n{window['app']}".lower()
+        if matches:
+            return window
+    return None
+
+
+def find_x11_window(mode: str, window_query: str | None) -> str | None:
+    if not shutil.which("xdotool"):
+        return None
     if mode == "active":
-        for name, cmd in (
-            ("scrot-active", ["scrot", "-u", str(out_file)]),
-            ("gnome-screenshot-active", ["gnome-screenshot", "-w", "-f", str(out_file)]),
-            ("xfce4-screenshooter-active", ["xfce4-screenshooter", "-w", "-s", str(out_file)]),
-        ):
-            if shutil.which(cmd[0]):
-                proc = run_cmd(cmd)
-                if proc.returncode == 0 and out_file.exists():
-                    return True, name, "", meta
+        searches = [["xdotool", "getactivewindow"]]
+    else:
+        pattern = re.escape(window_query or "")
+        searches = [
+            ["xdotool", "search", "--onlyvisible", field, pattern] for field in ("--name", "--class")
+        ]
+    for cmd in searches:
+        proc = run_cmd(cmd)
+        if proc.returncode == 0 and proc.stdout.strip():
+            return proc.stdout.split()[0]
+    return None
 
-    for name, cmd in (
-        ("maim", ["maim", str(out_file)]),
-        ("scrot", ["scrot", str(out_file)]),
-        ("imagemagick", ["import", "-window", "root", str(out_file)]),
-        ("gnome-screenshot", ["gnome-screenshot", "-f", str(out_file)]),
-        ("xfce4-screenshooter", ["xfce4-screenshooter", "-f", "-s", str(out_file)]),
-    ):
-        if shutil.which(cmd[0]):
-            proc = run_cmd(cmd)
-            if proc.returncode == 0 and out_file.exists():
-                note = "" if mode == "full" else "Window capture unavailable; captured full screen."
-                return True, name, note, meta
 
-    return (
-        False,
-        "none",
-        "No X11 screenshot tool found. Install maim + xdotool (recommended), scrot, or imagemagick.",
-        {},
-    )
+def capture_linux_x11(
+    out_file: Path, mode: str, window_query: str | None, region: list[int] | None
+) -> tuple[bool, str, str, dict[str, Any]]:
+    out = str(out_file)
+    meta: dict[str, Any] = {}
+
+    if region:
+        x, y, w, h = region
+        geometry = f"{w}x{h}{x:+d}{y:+d}"
+        candidates = [
+            ("maim-region", ["maim", "-g", geometry, out]),
+            ("imagemagick-region", ["import", "-window", "root", "-crop", geometry, out]),
+        ]
+        meta = {"region": region}
+        failure = f"Region capture failed (needs maim or ImageMagick). {NOT_WIDENED}"
+    elif mode == "full":
+        candidates = [
+            ("maim", ["maim", out]),
+            ("scrot", ["scrot", out]),
+            ("imagemagick", ["import", "-window", "root", out]),
+            ("gnome-screenshot", ["gnome-screenshot", "-f", out]),
+            ("xfce4-screenshooter", ["xfce4-screenshooter", "-f", "-s", out]),
+        ]
+        failure = (
+            "No working X11 screenshot tool. Install maim + xdotool (recommended), scrot, or imagemagick."
+        )
+    else:
+        candidates = []
+        wid = find_x11_window(mode, window_query)
+        if wid:
+            title = run_cmd(["xdotool", "getwindowname", wid]).stdout.strip()
+            meta = {"window_id": wid, "title": title}
+            candidates += [
+                ("maim-window", ["maim", "-i", wid, out]),
+                ("imagemagick-window", ["import", "-window", wid, out]),
+            ]
+        if mode == "active":
+            candidates += [
+                ("scrot-active", ["scrot", "-u", out]),
+                ("gnome-screenshot-active", ["gnome-screenshot", "-w", "-f", out]),
+                ("xfce4-screenshooter-active", ["xfce4-screenshooter", "-w", "-s", out]),
+            ]
+            failure = f"Could not capture the active window (install maim + xdotool). {NOT_WIDENED}"
+        else:
+            failure = (
+                f"No window matching '{window_query}' could be captured "
+                f"(needs xdotool, plus maim or ImageMagick). {NOT_WIDENED}"
+            )
+
+    backend, errors = first_successful_capture(candidates, out_file)
+    if backend:
+        return True, backend, "", meta
+    return False, "none", f"{failure} {errors}".strip(), {}
 
 
 def doctor(env: dict[str, Any]) -> dict[str, Any]:
@@ -727,6 +654,14 @@ def doctor(env: dict[str, Any]) -> dict[str, Any]:
         "available_tools": sorted(available.keys()),
         "recommendation": recommendation or "Ready for desktop capture.",
     }
+
+
+def parse_region(value: str) -> list[int] | None:
+    """Parse "x,y,w,h"; x and y may be negative on multi-monitor desktops."""
+    if not re.fullmatch(r"\s*-?\d+\s*,\s*-?\d+\s*,\s*\d+\s*,\s*\d+\s*", value):
+        return None
+    region = [int(part) for part in value.split(",")]
+    return region if region[2] > 0 and region[3] > 0 else None
 
 
 def main() -> int:
@@ -777,6 +712,12 @@ def main() -> int:
         print(json.dumps({"status": "error", "error": "--window <title> is required with --mode window"}))
         return 1
 
+    region = parse_region(args.region) if args.region is not None else None
+    if args.region is not None and region is None:
+        error = "--region must be x,y,w,h in whole pixels, with a width and height above 0"
+        print(json.dumps({"status": "error", "error": error}))
+        return 1
+
     if env["headless"]:
         print(
             json.dumps(
@@ -801,16 +742,18 @@ def main() -> int:
     out_dir = Path(args.out_dir) if args.out_dir else Path(".agent-eyes") / f"desktop-{stamp}"
     out_dir.mkdir(parents=True, exist_ok=True)
     out_file = out_dir / "capture.png"
+    for stale in ("capture.png", "clipboard.txt", "meta.json"):
+        (out_dir / stale).unlink(missing_ok=True)
 
     ds = env["display_server"]
     if ds in ("windows", "wsl-windows"):
-        ok, backend, note, meta = capture_windows(out_file, args.mode, args.window, args.region, env["wsl"])
+        ok, backend, note, meta = capture_windows(out_file, args.mode, args.window, region, env["wsl"])
     elif ds == "quartz":
-        ok, backend, note, meta = capture_macos(out_file, args.mode, args.window, args.region)
+        ok, backend, note, meta = capture_macos(out_file, args.mode, args.window, region)
     elif ds == "wayland":
-        ok, backend, note, meta = capture_linux_wayland(out_file, args.mode, args.window, args.region)
+        ok, backend, note, meta = capture_linux_wayland(out_file, args.mode, args.window, region)
     elif ds == "x11":
-        ok, backend, note, meta = capture_linux_x11(out_file, args.mode, args.window, args.region)
+        ok, backend, note, meta = capture_linux_x11(out_file, args.mode, args.window, region)
     else:
         ok, backend, note, meta = False, "none", f"Unsupported display server: {ds}", {}
 

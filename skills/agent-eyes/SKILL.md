@@ -24,6 +24,10 @@ explain what is broken, **look at the problem directly** through a disciplined
 4-stage loop:
 **`01 Locate` → `02 Capture` → `03 Diagnose` → `04 Verify & Clean Up`**.
 
+`scripts/` and `references/` paths below are relative to this skill's folder.
+Run the commands from the user's project, using the full path to the script, so
+that `.agent-eyes/` is created in the project.
+
 ## Choose the Right Capture Mode
 
 Pick the mode that matches the user's problem (or run **Both** when a web app
@@ -91,12 +95,18 @@ Use the richest tool available in your environment:
    - `--selector ".broken-card"` — capture element screenshot + bounding box +
      computed CSS styles
    - `--wait-ms 2000` — wait longer for client-rendered data
+   - `--click "<css>"`, `--type "<css> => <text>"`, `--wait-for "<css>"` — reach
+     a bug behind a menu, modal, or form; steps run in the order given
+   - `--fail-on errors,overflow` — exit code 3 if those checks find issues
    - `--no-sandbox` — use in restricted Linux containers if Chrome requires it
 3. **Inspect the captured files yourself:**
    - View `desktop.png` (and `mobile.png` / `element.png`) with your own vision
      (`view_file` or image reader).
    - Read `report.md` (or `report.json`) for exact console errors, uncaught
-     exceptions, failed 4xx/5xx requests, broken images, and layout overflow.
+     exceptions, failed 4xx/5xx requests, broken images, layout overflow, and
+     accessibility issues (missing alt text, labels, or names; low contrast).
+   - Check `status` and `warnings` first: `step_failed` or `blocked_challenge`
+     means the page you wanted was not reached.
 
 ### Mode 2 — Desktop, Window & Clipboard Auto-Capture
 
@@ -119,6 +129,8 @@ Full platform details are in
    ```
    Need the user to hover a menu or focus a window first? Use `--delay 3`.
    Only use `--mode full` when the issue spans multiple windows or OS chrome.
+   If a window or region cannot be captured, the script returns an error instead
+   of capturing the whole screen. Ask the user before retrying with `--mode full`.
 3. **Inspect `capture.png` with your own vision** (and read `clipboard.txt` if
    captured).
 4. **Headless / Remote VM Fallback:**
@@ -153,7 +165,11 @@ Never claim a UI or runtime bug is fixed without looking again:
 1. **Re-capture after applying the fix:**
    - Mode 1: `node scripts/inspect_web.mjs "<url>" --out-dir .agent-eyes/after --mobile`
    - Mode 2: `python3 scripts/capture_desktop.py --mode active --out-dir .agent-eyes/after`
+   Use the same options as the first capture, including any steps.
 2. **Compare Before vs. After:**
+   - Run `node scripts/compare_runs.mjs .agent-eyes/before .agent-eyes/after`.
+     It lists fixed, new, and remaining issues and saves `diff-*.png` with changed
+     pixels in red. Investigate every new issue and every warning.
    - Visually inspect the new screenshot (`after/*.png`).
    - Confirm console errors, uncaught exceptions, failed network requests,
      broken images, and overflow counts dropped to zero (or explain any
