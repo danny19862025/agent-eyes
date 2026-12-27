@@ -1,0 +1,145 @@
+# Agent-Eyes
+
+**Stop taking screenshots just to explain a bug to your AI agent — give the agent eyes to see the problem itself.**
+
+Instead of manually taking screenshots, cropping them, uploading them, and writing long explanations of what looks broken on your screen or web app, **`agent-eyes`** lets your AI agent inspect the problem directly, diagnose the root cause in your code, fix it, and visually verify the fix before replying.
+
+Works with **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, and any other AI coding agent that supports `SKILL.md` skills.
+
+---
+
+## How It Works (Two Automatic Modes)
+
+| Mode | When It Runs | What the AI Sees Automatically |
+|---|---|---|
+| **Mode 1 — Web & App Auto-Inspect** | Your bug is in a web app, website, or `localhost:<port>` dev server | Opens the page itself, captures **desktop & mobile screenshots**, and collects **console errors**, **uncaught JS exceptions**, **failed network requests (4xx/5xx)**, **broken images**, **horizontal layout overflow**, and **Vite/Next/React error overlays**. |
+| **Mode 2 — Desktop, Window & Clipboard Auto-Capture** | Your bug is in a native desktop app, IDE, terminal, or window open on your computer | Automatically grabs your **active window** (or a specific window by name, or full screen), optionally reads **redacted clipboard error text**, and views the screenshot directly with its own vision — across **Linux (Wayland & X11)**, **macOS**, and **Windows / WSL**. |
+
+Both modes run a disciplined **4-stage loop**:
+
+1. **`01 Locate`** — Automatically finds running local dev servers/ports, recent `git status`/`git diff`, project scripts, and logs (`scripts/collect_context.py`).
+2. **`02 Capture`** — Uses Chrome DevTools MCP / built-in browser / zero-dependency `scripts/inspect_web.mjs` (Mode 1) or cross-platform `scripts/capture_desktop.py` (Mode 2) to see the problem firsthand.
+3. **`03 Diagnose`** — Produces a crisp **Problem Brief** tying exact visual & runtime evidence directly to the offending file and line in your codebase.
+4. **`04 Verify & Clean Up`** — Re-captures after fixing to confirm visually and programmatically that the bug is gone, then removes temporary `.agent-eyes/` files.
+
+> **See a sample output:** [`examples/sample-problem-brief.md`](examples/sample-problem-brief.md)
+
+---
+
+## Quick Install (1 Command for Any AI Agent)
+
+Clone this repository:
+
+```bash
+git clone https://github.com/danny19862025/agent-eyes.git
+cd agent-eyes
+```
+
+### Linux / macOS / WSL
+
+```bash
+chmod +x install.sh
+./install.sh antigravity   # Google Antigravity (global)
+./install.sh claude        # Claude Code (global)
+./install.sh codex         # OpenAI Codex (global)
+./install.sh workspace     # Current project (.agents/skills/)
+./install.sh cursor        # Current project (.cursor/rules/ + .agents/skills/)
+./install.sh all           # Install globally for Antigravity + Claude Code + Codex
+```
+
+### Windows (PowerShell)
+
+```powershell
+.\install.ps1 antigravity
+.\install.ps1 claude
+.\install.ps1 codex
+.\install.ps1 workspace
+.\install.ps1 cursor
+.\install.ps1 all
+```
+
+---
+
+## Manual Setup by AI Agent
+
+| AI Agent | Global Path | Project Path |
+|---|---|---|
+| **Google Antigravity** | `~/.gemini/config/skills/agent-eyes/` | `.agents/skills/agent-eyes/` |
+| **Claude Code** | `~/.claude/skills/agent-eyes/` | `.claude/skills/agent-eyes/` |
+| **OpenAI Codex** | `~/.codex/skills/agent-eyes/` | `.agents/skills/agent-eyes/` |
+| **Cursor / Windsurf** | — | `.cursor/rules/agent-eyes.mdc` + `.agents/skills/agent-eyes/` |
+
+Copy the `skills/agent-eyes` folder into the matching path and start a fresh chat session.
+
+---
+
+## Copy-Paste Prompt Cheat Sheet
+
+Once installed, you never have to take a screenshot first. Just say:
+
+- **Web app / localhost:**
+  > *"Use `agent-eyes` to look at my running app and see what is broken."*
+  > *"Check `http://localhost:3000` on desktop and mobile with `agent-eyes` and fix any layout or console errors."*
+  > *"Inspect `.pricing-card` on my dev server using `agent-eyes` — it looks misaligned."*
+- **Desktop / active window (local agents):**
+  > *"Look at my active window with `agent-eyes` and tell me what's wrong."*
+  > *"Capture my Firefox window in 3 seconds with `agent-eyes` — I'll hover over the broken menu."*
+  > *"Grab my active window and clipboard error with `agent-eyes` and fix it."*
+
+---
+
+## Zero-Dependency Bundled Scripts
+
+All bundled scripts use only **Python 3 standard library** and **Node.js ≥ 22 built-in WebSocket** (no `pip install` or `npm install` needed):
+
+| Script | Purpose | Requirements |
+|---|---|---|
+| `skills/agent-eyes/scripts/inspect_web.mjs` | Opens any URL in headless Chrome/Chromium/Edge via CDP; saves `desktop.png`, `mobile.png`, `element.png`, `report.json`, and `report.md` (console errors, uncaught exceptions, failed network requests, broken images, overflow, framework error overlays). | Node.js ≥ 22 + local Chrome / Chromium / Edge |
+| `skills/agent-eyes/scripts/capture_desktop.py` | Captures active window, named window, screen region, full screen, window list, and redacted clipboard text. | Python 3 + native OS tool (`grim`/`maim`/`scrot` on Linux, built-in `screencapture` on macOS, built-in PowerShell on Windows/WSL) |
+| `skills/agent-eyes/scripts/collect_context.py` | Auto-discovers listening local dev ports, git status/diff/commits, project stack, and redacted log tails. | Python 3 |
+
+Check your machine's desktop capture readiness anytime:
+
+```bash
+python3 skills/agent-eyes/scripts/capture_desktop.py --doctor
+```
+
+---
+
+## Privacy & Safety Built In
+
+- **Active window first:** Mode 2 defaults to capturing only the currently focused window (or a named window) instead of your entire screen.
+- **Automatic secret redaction:** Clipboard text and tailed logs automatically scrub common API keys (`sk-`, `ghp_`, `AIza`, `AKIA`), Bearer tokens, private keys, and `password=` strings.
+- **No leftover screenshots in git:** Temporary captures go into `.agent-eyes/` and are deleted after verification.
+- **No security bypasses:** Never bypasses OS Screen Recording permissions, login walls, 2FA, or CAPTCHAs.
+
+---
+
+## What Is Inside This Repo
+
+```text
+agent-eyes/
+├── LICENSE
+├── README.md
+├── install.sh
+├── install.ps1
+├── examples/
+│   └── sample-problem-brief.md
+└── skills/
+    └── agent-eyes/
+        ├── SKILL.md
+        ├── references/
+        │   ├── web-inspect-guide.md
+        │   ├── desktop-capture-guide.md
+        │   └── problem-brief-template.md
+        └── scripts/
+            ├── capture_desktop.py
+            ├── inspect_web.mjs
+            └── collect_context.py
+```
+
+---
+
+## License
+
+MIT — see [`LICENSE`](LICENSE).
