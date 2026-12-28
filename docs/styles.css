@@ -1359,6 +1359,32 @@ td:first-child {
   width: 100%;
 }
 
+/* Video */
+.video-section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 360px);
+  gap: 48px;
+  align-items: center;
+}
+
+.video-section .section-head {
+  margin-bottom: 0;
+}
+
+.video-section .btn {
+  margin-top: 24px;
+}
+
+.reel {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 9 / 16;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
 /* Responsive */
 @media (max-width: 960px) {
   .hero,
@@ -1366,6 +1392,16 @@ td:first-child {
   .mode-grid,
   .guide-layout {
     grid-template-columns: 1fr;
+  }
+
+  .video-section {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+
+  .reel {
+    max-width: 360px;
+    margin-inline: auto;
   }
 
   .guide-rail {

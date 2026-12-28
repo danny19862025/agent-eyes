@@ -8,6 +8,12 @@ Instead of manually taking screenshots, cropping them, uploading them, and writi
 
 Works with **Google Antigravity**, **Claude Code**, **OpenAI Codex**, **Cursor**, **Windsurf**, and any other AI coding agent that supports `SKILL.md` skills.
 
+## Watch: Install and Use It in 90 Seconds
+
+<a href="https://danny19862025.github.io/agent-eyes/#video"><img src="docs/assets/agent-eyes-reel-cover.jpg" width="270" alt="Watch the 90-second agent-eyes video: how to install it and how it works"></a>
+
+**[Watch the video →](https://danny19862025.github.io/agent-eyes/#video)**
+
 ![Agent-Eyes Architecture Overview](assets/overview-architecture.jpg)
 
 ---
