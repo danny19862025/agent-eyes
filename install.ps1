@@ -1,11 +1,22 @@
 param(
   [Parameter(Position = 0)]
   [ValidateSet("antigravity", "claude", "codex", "workspace", "cursor", "all", "help")]
-  [string]$Target = "help"
+  [string]$Target = "help",
+
+  [Parameter(Position = 1)]
+  [string]$ProjectDir = "."
 )
 
 $ErrorActionPreference = "Stop"
 $SkillSrc = Join-Path $PSScriptRoot "skills\agent-eyes"
+
+function Resolve-Project {
+  $Project = (Resolve-Path $ProjectDir).Path.TrimEnd("\", "/")
+  if ($Project -eq $PSScriptRoot.TrimEnd("\", "/")) {
+    throw "This is the agent-eyes folder. Pass your project's folder: .\install.ps1 $Target <project-dir>"
+  }
+  return $Project
+}
 
 function Copy-Skill($Dest) {
   $Parent = Split-Path -Parent $Dest
@@ -16,10 +27,11 @@ function Copy-Skill($Dest) {
 }
 
 function Install-CursorRule {
-  $DestDir = ".cursor\rules"
+  $Project = Resolve-Project
+  $DestDir = Join-Path $Project ".cursor\rules"
   if (!(Test-Path $DestDir)) { New-Item -ItemType Directory -Path $DestDir -Force | Out-Null }
   $DestFile = Join-Path $DestDir "agent-eyes.mdc"
-  $Raw = Get-Content -Raw (Join-Path $SkillSrc "SKILL.md")
+  $Raw = Get-Content -Raw -Encoding UTF8 (Join-Path $SkillSrc "SKILL.md")
   $Body = $Raw -replace "(?s)^---.*?---\r?\n+", ""
   $Header = @"
 ---
@@ -30,7 +42,7 @@ alwaysApply: false
 
 "@
   Set-Content -Path $DestFile -Value ($Header + $Body) -Encoding UTF8
-  Copy-Skill ".agents\skills\agent-eyes"
+  Copy-Skill (Join-Path $Project ".agents\skills\agent-eyes")
   Write-Host "Installed Cursor rule -> $DestFile"
 }
 
@@ -38,7 +50,7 @@ switch ($Target) {
   "antigravity" { Copy-Skill (Join-Path $HOME ".gemini\config\skills\agent-eyes") }
   "claude"      { Copy-Skill (Join-Path $HOME ".claude\skills\agent-eyes") }
   "codex"       { Copy-Skill (Join-Path $HOME ".codex\skills\agent-eyes") }
-  "workspace"   { Copy-Skill ".agents\skills\agent-eyes" }
+  "workspace"   { Copy-Skill (Join-Path (Resolve-Project) ".agents\skills\agent-eyes") }
   "cursor"      { Install-CursorRule }
   "all" {
     Copy-Skill (Join-Path $HOME ".gemini\config\skills\agent-eyes")
@@ -46,7 +58,7 @@ switch ($Target) {
     Copy-Skill (Join-Path $HOME ".codex\skills\agent-eyes")
   }
   default {
-    Write-Host "Usage: .\install.ps1 <antigravity|claude|codex|workspace|cursor|all>"
+    Write-Host "Usage: .\install.ps1 <antigravity|claude|codex|workspace|cursor|all> [project-dir]"
     exit 0
   }
 }

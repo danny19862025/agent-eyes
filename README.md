@@ -54,8 +54,8 @@ chmod +x install.sh
 ./install.sh antigravity   # Google Antigravity (global)
 ./install.sh claude        # Claude Code (global)
 ./install.sh codex         # OpenAI Codex (global)
-./install.sh workspace     # Current project (.agents/skills/)
-./install.sh cursor        # Current project (.cursor/rules/ + .agents/skills/)
+./install.sh workspace ~/code/my-app   # One project (.agents/skills/)
+./install.sh cursor ~/code/my-app      # One project (.cursor/rules/ + .agents/skills/)
 ./install.sh all           # Install globally for Antigravity + Claude Code + Codex
 ```
 
@@ -65,8 +65,8 @@ chmod +x install.sh
 .\install.ps1 antigravity
 .\install.ps1 claude
 .\install.ps1 codex
-.\install.ps1 workspace
-.\install.ps1 cursor
+.\install.ps1 workspace C:\code\my-app
+.\install.ps1 cursor C:\code\my-app
 .\install.ps1 all
 ```
 
@@ -147,9 +147,26 @@ All bundled scripts use only **Python 3 standard library** and **Node.js ≥ 22 
 
 | Script | Purpose | Requirements |
 |---|---|---|
-| `skills/agent-eyes/scripts/inspect_web.mjs` | Opens any URL in headless Chrome/Chromium/Edge via CDP; saves `desktop.png`, `mobile.png`, `element.png`, `report.json`, and `report.md` (console errors, uncaught exceptions, failed network requests, broken images, overflow, framework error overlays). | Node.js ≥ 22 + local Chrome / Chromium / Edge |
+| `skills/agent-eyes/scripts/inspect_web.mjs` | Opens any URL in headless Chrome/Chromium/Edge via CDP; saves `desktop.png`, `mobile.png`, `element.png`, `report.json`, and `report.md` (console errors, uncaught exceptions, failed network requests, broken images, overflow, framework error overlays, basic accessibility). Can click, type, and wait first, and exit non-zero for CI. | Node.js ≥ 22 + local Chrome / Chromium / Edge |
+| `skills/agent-eyes/scripts/compare_runs.mjs` | Compares two capture folders: fixed, new, and remaining issues, plus screenshot diffs. | Node.js ≥ 22.2 |
 | `skills/agent-eyes/scripts/capture_desktop.py` | Captures active window, named window, screen region, full screen, window list, and redacted clipboard text. | Python 3 + native OS tool (`grim`/`maim`/`scrot` on Linux, built-in `screencapture` on macOS, built-in PowerShell on Windows/WSL) |
 | `skills/agent-eyes/scripts/collect_context.py` | Auto-discovers listening local dev ports, git status/diff/commits, project stack, and redacted log tails. | Python 3 |
+
+Reach a bug behind a form, then compare before and after your fix:
+
+```bash
+node skills/agent-eyes/scripts/inspect_web.mjs localhost:3000/login --mobile \
+  --type "#email => test@example.com" --click "button[type=submit]" --wait-for ".dashboard" \
+  --out-dir .agent-eyes/before
+
+node skills/agent-eyes/scripts/compare_runs.mjs .agent-eyes/before .agent-eyes/after
+```
+
+Use it as a CI check. It exits with code 3 when a listed check finds issues:
+
+```bash
+node skills/agent-eyes/scripts/inspect_web.mjs localhost:3000 --mobile --fail-on errors,overflow
+```
 
 Check your machine's desktop capture readiness anytime:
 
@@ -161,8 +178,8 @@ python3 skills/agent-eyes/scripts/capture_desktop.py --doctor
 
 ## Privacy & Safety Built In
 
-- **Active window first:** Mode 2 defaults to capturing only the currently focused window (or a named window) instead of your entire screen.
-- **Automatic secret redaction:** Clipboard text and tailed logs automatically scrub common API keys (`sk-`, `ghp_`, `AIza`, `AKIA`), Bearer tokens, private keys, and `password=` strings.
+- **Active window first:** Mode 2 defaults to capturing only the currently focused window (or a named window) instead of your entire screen. If that window cannot be captured, it reports an error; it never captures the whole screen unless you ask for `--mode full`.
+- **Automatic secret redaction:** Clipboard text and tailed logs automatically scrub common API keys (`sk-`, `ghp_`, `AIza`, `AKIA`), Bearer tokens, private keys, passwords and secrets in `.env`, JSON, and `key=value` form, and credentials inside URLs.
 - **No leftover screenshots in git:** Temporary captures go into `.agent-eyes/` and are deleted after verification.
 - **No security bypasses:** Never bypasses OS Screen Recording permissions, login walls, 2FA, or CAPTCHAs.
 
@@ -189,6 +206,7 @@ agent-eyes/
 │   └── assets/
 ├── examples/
 │   └── sample-problem-brief.md
+├── tests/
 └── skills/
     └── agent-eyes/
         ├── SKILL.md
@@ -199,7 +217,21 @@ agent-eyes/
         └── scripts/
             ├── capture_desktop.py
             ├── inspect_web.mjs
-            └── collect_context.py
+            ├── compare_runs.mjs
+            ├── collect_context.py
+            ├── redaction.py
+            └── lib/
+```
+
+---
+
+## Development
+
+The tests use only Python 3.10+, Node.js, and a local Chrome. Desktop capture is tested with stub tools, so your screen is never read.
+
+```bash
+python3 -m unittest discover tests
+node --test tests/*.test.mjs
 ```
 
 ---

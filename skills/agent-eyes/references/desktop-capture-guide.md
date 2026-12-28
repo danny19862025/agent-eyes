@@ -30,8 +30,12 @@ python3 scripts/capture_desktop.py --mode full --out-dir .agent-eyes/before
 |---|---|---|---|
 | **Linux (Wayland)** | `grim` (+ `hyprctl` / `swaymsg` for active/named windows), `spectacle` (KDE), or `gnome-screenshot` | `wl-paste` (`wl-clipboard`) | Install `grim wl-clipboard` on Hyprland/Sway; KDE ships `spectacle`. |
 | **Linux (X11)** | `maim` + `xdotool` (best), `scrot`, ImageMagick `import`, `gnome-screenshot`, `xfce4-screenshooter` | `xclip` or `xsel` | Install `maim xdotool wmctrl xclip` for full active/named window support. |
-| **macOS** | Built-in `screencapture` (+ `swift` CoreGraphics lookup for active/named windows) | Built-in `pbpaste` | Requires **Screen Recording** permission for the terminal/IDE in *System Settings → Privacy & Security → Screen Recording*. |
+| **macOS** | Built-in `screencapture` (+ `swift` from the Xcode command line tools, required for active/named windows) | Built-in `pbpaste` | Requires **Screen Recording** permission for the terminal/IDE in *System Settings → Privacy & Security → Screen Recording*. |
 | **Windows & WSL** | Built-in PowerShell + `.NET System.Drawing` + Win32 DPI-aware `GetForegroundWindow`/`GetWindowRect` | Built-in `Get-Clipboard` | Works out of the box with zero extra installs, including from inside WSL via `powershell.exe`. |
+
+If the requested window or region cannot be captured, the script exits with code
+`1` and `"status": "error"`. It never captures the whole screen unless you pass
+`--mode full`.
 
 ## Handling Headless / Remote Environments
 

@@ -18,6 +18,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from redaction import redact_secrets
+
 
 COMMON_DEV_PORTS = {
     3000, 3001, 3002, 3030, 4000, 4173, 4200, 4321,
@@ -25,25 +27,8 @@ COMMON_DEV_PORTS = {
     8080, 8081, 8888, 9000, 9090,
 }
 
-SECRET_PATTERNS: list[tuple[re.Pattern[str], str]] = [
-    (re.compile(r"(?i)(authorization\s*:\s*bearer\s+)[^\s\"']+"), r"\1[REDACTED]"),
-    (re.compile(r"\b(sk-[A-Za-z0-9_-]{16,})\b"), "[REDACTED_API_KEY]"),
-    (re.compile(r"\b(gh[pousr]_[A-Za-z0-9]{20,})\b"), "[REDACTED_GITHUB_TOKEN]"),
-    (re.compile(r"\b(AIza[0-9A-Za-z\-_]{30,})\b"), "[REDACTED_GOOGLE_KEY]"),
-    (re.compile(r"\b(AKIA[0-9A-Z]{16})\b"), "[REDACTED_AWS_KEY]"),
-    (
-        re.compile(
-            r"(?i)\b(api[_-]?key|secret|token|password|passwd|pwd)\s*([:=])\s*([^\s\"'`,;]{6,})"
-        ),
-        r"\1\2[REDACTED]",
-    ),
-]
-
-
-def redact(text: str) -> str:
-    for pat, repl in SECRET_PATTERNS:
-        text = pat.sub(repl, text)
-    return text
+# Extra lines read above the tail, so a private key that starts before it is still recognised.
+REDACTION_LOOKBACK = 200
 
 
 def run_cmd(cmd: list[str], cwd: Path | None = None, timeout: int = 8) -> tuple[int, str]:
@@ -185,7 +170,8 @@ def tail_log(log_path: Path, lines: int) -> dict[str, Any]:
         return {"path": str(log_path), "error": "File not found"}
     try:
         raw_lines = log_path.read_text(encoding="utf-8", errors="replace").splitlines()
-        tail = [redact(line) for line in raw_lines[-lines:]]
+        window = "\n".join(raw_lines[-(lines + REDACTION_LOOKBACK):])
+        tail = redact_secrets(window).splitlines()[-lines:]
         error_lines = [
             line
             for line in tail
