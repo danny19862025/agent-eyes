@@ -30,6 +30,7 @@
       <a href="#pipeline">How it works</a>
       <a href="#modes">Two modes</a>
       <a href="#guide">Setup guide</a>
+      <a href="#use">How to use</a>
       <a href="#scripts">Scripts</a>
       <a href="#help">FAQ</a>
     </div>
@@ -469,6 +470,65 @@ cd agent-eyes</code><button type="button" class="copy-btn" data-copy-target="cmd
             <div class="code-block"><code id="cmd-doctor">python3 skills/agent-eyes/scripts/capture_desktop.py --doctor</code><button type="button" class="copy-btn" data-copy-target="cmd-doctor">Copy</button></div>
           </article>
         </div>
+      </div>
+    </section>
+
+    <section class="section wrap" id="use">
+      <div class="section-head">
+        <h2>How to use it.</h2>
+        <p class="lede">After installing, just ask your agent in plain English. It runs the scripts for you.</p>
+      </div>
+
+      <div class="guide-steps">
+        <article class="step-card">
+          <div class="step-top">
+            <div class="step-title-wrap">
+              <span class="step-num">01</span>
+              <h3>Open your project in a new agent session</h3>
+            </div>
+          </div>
+          <p>Agents load skills when a session starts, so open a new one after installing. For example, with Claude Code:</p>
+          <div class="code-block"><code id="use-open">cd ~/code/my-app
+claude</code><button type="button" class="copy-btn" data-copy-target="use-open">Copy</button></div>
+        </article>
+
+        <article class="step-card">
+          <div class="step-top">
+            <div class="step-title-wrap">
+              <span class="step-num">02</span>
+              <h3>Ask it to look at the problem</h3>
+            </div>
+          </div>
+          <p>Paste one of these into the chat. Change the address to match your app.</p>
+          <div class="prompt-card">
+            <div class="prompt-head">
+              <span class="prompt-label">Website or web app</span>
+              <button type="button" class="copy-btn" data-copy-target="use-web">Copy</button>
+            </div>
+            <p id="use-web">Use agent-eyes to check http://localhost:3000 on desktop and mobile, and fix what is broken.</p>
+          </div>
+          <div class="prompt-card">
+            <div class="prompt-head">
+              <span class="prompt-label">Desktop app or window</span>
+              <button type="button" class="copy-btn" data-copy-target="use-desktop">Copy</button>
+            </div>
+            <p id="use-desktop">Use agent-eyes to capture my Firefox window and tell me what is wrong.</p>
+          </div>
+        </article>
+
+        <article class="step-card">
+          <div class="step-top">
+            <div class="step-title-wrap">
+              <span class="step-num">03</span>
+              <h3>Optional: run the scripts yourself</h3>
+            </div>
+          </div>
+          <p>Run these from the cloned <code>agent-eyes</code> folder. On Windows, use <code>python</code> if <code>python3</code> is not found.</p>
+          <p>Check a web page. Saves screenshots and <code>report.md</code>:</p>
+          <div class="code-block"><code id="use-cmd-web">node skills/agent-eyes/scripts/inspect_web.mjs http://localhost:3000 --mobile --out-dir .agent-eyes/web</code><button type="button" class="copy-btn" data-copy-target="use-cmd-web">Copy</button></div>
+          <p class="code-label">Capture the active window after 3 seconds. Saves <code>capture.png</code>:</p>
+          <div class="code-block"><code id="use-cmd-desktop">python3 skills/agent-eyes/scripts/capture_desktop.py --mode active --delay 3 --out-dir .agent-eyes/desktop</code><button type="button" class="copy-btn" data-copy-target="use-cmd-desktop">Copy</button></div>
+        </article>
       </div>
     </section>
 

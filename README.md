@@ -72,6 +72,47 @@ chmod +x install.sh
 
 ---
 
+## How to Use
+
+After installing, just ask your agent in plain English. It runs the scripts for you.
+
+**1. Open your project in a new agent session.** Agents load skills when a session starts. For example, with Claude Code:
+
+```bash
+cd ~/code/my-app
+claude
+```
+
+**2. Ask it to look at the problem.** Paste one of these into the chat, and change the address to match your app.
+
+Website or web app:
+
+```text
+Use agent-eyes to check http://localhost:3000 on desktop and mobile, and fix what is broken.
+```
+
+Desktop app or window:
+
+```text
+Use agent-eyes to capture my Firefox window and tell me what is wrong.
+```
+
+**3. Optional: run the scripts yourself.** Run these from the cloned `agent-eyes` folder. On Windows, use `python` if `python3` is not found.
+
+Check a web page. Saves screenshots and `report.md`:
+
+```bash
+node skills/agent-eyes/scripts/inspect_web.mjs http://localhost:3000 --mobile --out-dir .agent-eyes/web
+```
+
+Capture the active window after 3 seconds. Saves `capture.png`:
+
+```bash
+python3 skills/agent-eyes/scripts/capture_desktop.py --mode active --delay 3 --out-dir .agent-eyes/desktop
+```
+
+---
+
 ## Manual Setup by AI Agent
 
 | AI Agent | Global Path | Project Path |

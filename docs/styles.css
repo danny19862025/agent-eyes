@@ -1013,6 +1013,7 @@ h4 {
 
 .guide-steps {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
@@ -1096,6 +1097,16 @@ h4 {
   position: absolute;
   top: 10px;
   right: 10px;
+}
+
+.step-card .code-label {
+  margin-top: 16px;
+}
+
+.step-card .prompt-card p {
+  margin-bottom: 0;
+  font-size: 13px;
+  color: var(--ink);
 }
 
 .agent-tabs {
