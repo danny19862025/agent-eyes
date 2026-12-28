@@ -12,6 +12,7 @@
   --accent: #4FD1A5;
   --accent-ink: #090C12;
   --err: #F06E6D;
+  --coffee: #FFDD00;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   --surface-fill: radial-gradient(125% 125% at 50% 0%, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.012) 55%, rgba(0, 0, 0, 0.38) 100%);
   --surface-shadow:
@@ -179,6 +180,9 @@ input:focus-visible {
   border-color: var(--border-strong);
   transform: translateY(-1px);
 }
+
+.btn-coffee { background: var(--coffee); color: #090B0F; }
+.btn-coffee:hover { background: #FFE84D; transform: translateY(-1px); }
 
 .ico-sm { width: 15px; height: 15px; flex: none; }
 .btn .arrow { transition: transform 200ms var(--ease); }

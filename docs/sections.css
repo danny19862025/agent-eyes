@@ -404,6 +404,8 @@
 .footer-links { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .footer-links a { white-space: nowrap; transition: color 180ms var(--ease); }
 .footer-links a:hover { color: var(--ink-primary); }
+.footer-links .link-coffee { color: var(--coffee); }
+.footer-links .link-coffee:hover { color: #FFE84D; }
 
 .to-top {
   display: inline-flex;
