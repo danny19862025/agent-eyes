@@ -1,368 +1,304 @@
 (() => {
-  "use strict";
+  'use strict';
 
-  // 1. Hero Interactive Before / After Optical Lens Demo
-  const lensCard = document.getElementById("lens-demo");
-  if (lensCard) {
-    const lensBtns = Array.from(lensCard.querySelectorAll(".lens-btn[data-lens]"));
-    const badge = document.getElementById("lens-badge");
-    const imgBox = document.getElementById("lens-img");
-    const overflowBox = document.getElementById("lens-overflow");
-    const mConsole = document.getElementById("m-console");
-    const mNet = document.getElementById("m-net");
-    const mImg = document.getElementById("m-img");
-    const mOverflow = document.getElementById("m-overflow");
-    const rootEl = document.getElementById("lens-root");
-    const shotEl = document.getElementById("lens-shot");
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!reducedMotion) document.documentElement.classList.add('js-reveal');
 
-    const STATES = {
-      before: {
-        badgeText: "3 issues detected",
-        badgeClass: "status-pill status-err",
-        imgHtml: "404 missing<br>hero.png",
-        overflowText: "<table.pricing-grid> +142px mobile overflow",
-        console: "1 err",
-        net: "1 (404)",
-        img: "1 broken",
-        overflow: "142px",
-        rootHtml: "Root cause: <code>Hero.tsx:18</code> &amp; <code>pricing.css:42</code>",
-        shot: "saved: before/desktop.png + mobile.png",
-      },
-      after: {
-        badgeText: "0 issues — verified",
-        badgeClass: "status-pill status-ok",
-        imgHtml: "200 OK<br>hero.webp",
-        overflowText: "<table.pricing-grid> 0px overflow (390px viewport)",
-        console: "0 err",
-        net: "0 fail",
-        img: "0 broken",
-        overflow: "0px",
-        rootHtml: "Verified fix: <code>.agent-eyes/</code> cleaned up",
-        shot: "checked: after/desktop.png + mobile.png",
-      },
+  function initMobileNav() {
+    const toggle = document.getElementById('navToggle');
+    const menu = document.getElementById('mobileNav');
+    const setOpen = (open) => {
+      toggle.setAttribute('aria-expanded', String(open));
+      menu.hidden = !open;
+    };
+    toggle.addEventListener('click', () => setOpen(menu.hidden));
+    menu.addEventListener('click', (e) => {
+      if (e.target.closest('a')) setOpen(false);
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !menu.hidden) {
+        setOpen(false);
+        toggle.focus();
+      }
+    });
+  }
+
+  function splitWords(heading) {
+    const words = heading.textContent.trim().split(/\s+/);
+    heading.replaceChildren(...words.flatMap((word, i) => {
+      const mask = document.createElement('span');
+      const inner = document.createElement('span');
+      mask.className = 'rw';
+      inner.className = 'rwi';
+      inner.style.setProperty('--wi', String(i));
+      inner.textContent = word;
+      mask.append(inner);
+      return i ? [' ', mask] : [mask];
+    }));
+  }
+
+  function initReveals() {
+    if (reducedMotion) return;
+    document.querySelectorAll('[data-reveal-words]').forEach(splitWords);
+    document.querySelectorAll('.reveal-stagger').forEach((group) => {
+      Array.from(group.children).forEach((child, i) => child.style.setProperty('--idx', String(i)));
+    });
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add('in');
+        io.unobserve(entry.target);
+      });
+    }, { threshold: 0.08, rootMargin: '0px 0px -6% 0px' });
+    document.querySelectorAll('.reveal').forEach((el) => io.observe(el));
+  }
+
+  const HERO_STAGES = {
+    capture: {
+      readout: '4 problems found',
+      sub: 'Saved desktop.png and mobile.png',
+      image: 'hero.png\n404',
+      table: 'pricing table, 142px too wide',
+      report: ['1 error', '1 failed', '1 broken', '142px']
+    },
+    diagnose: {
+      readout: 'Hero.tsx:18, pricing.css:42',
+      sub: 'Wrong image name, fixed table width',
+      image: 'Hero.tsx\nline 18',
+      table: 'pricing.css, line 42',
+      report: ['1 error', '1 failed', '1 broken', '142px']
+    },
+    verify: {
+      readout: 'Fixed and checked again',
+      sub: 'Temporary screenshots deleted',
+      image: 'hero.webp\n200 OK',
+      table: 'pricing table fits',
+      report: ['0 errors', '0 failed', '0 broken', '0px']
+    }
+  };
+
+  function initHero() {
+    const scene = document.getElementById('heroScene');
+    const world = document.getElementById('heroWorld');
+    const scan = document.getElementById('heroScan');
+    const chips = Array.from(document.querySelectorAll('#heroChips .chip'));
+    const values = Array.from(document.querySelectorAll('#heroReport dd'));
+    const setText = (id, text) => { document.getElementById(id).textContent = text; };
+
+    const show = (name) => {
+      const stage = HERO_STAGES[name];
+      scene.dataset.stage = name;
+      chips.forEach((chip) => {
+        const on = chip.dataset.stage === name;
+        chip.classList.toggle('active', on);
+        chip.setAttribute('aria-pressed', String(on));
+      });
+      setText('heroReadout', stage.readout);
+      setText('heroReadoutSub', stage.sub);
+      setText('heroImage', stage.image);
+      setText('heroTable', stage.table);
+      values.forEach((dd, i) => { dd.textContent = stage.report[i]; });
+      scan.classList.remove('run');
+      if (name !== 'diagnose') {
+        // Reading layout restarts the CSS animation when the same stage is picked twice.
+        void scan.offsetWidth;
+        scan.classList.add('run');
+      }
+    };
+    chips.forEach((chip) => chip.addEventListener('click', () => show(chip.dataset.stage)));
+    show('capture');
+
+    if (reducedMotion) return;
+    scene.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') return;
+      const r = scene.getBoundingClientRect();
+      const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+      const ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+      world.style.setProperty('--rx', `${(-11 - ny * 4).toFixed(2)}deg`);
+      world.style.setProperty('--ry', `${(-12 + nx * 6).toFixed(2)}deg`);
+    });
+    scene.addEventListener('pointerleave', () => {
+      world.style.removeProperty('--rx');
+      world.style.removeProperty('--ry');
+    });
+  }
+
+  function arrowTarget(key, index, count) {
+    if (key === 'ArrowRight') return (index + 1) % count;
+    if (key === 'ArrowLeft') return (index - 1 + count) % count;
+    return -1;
+  }
+
+  function initTabs(tablist) {
+    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    const activate = (tab) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        document.getElementById(t.getAttribute('aria-controls')).hidden = !on;
+      });
+    };
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => activate(tab));
+      tab.addEventListener('keydown', (e) => {
+        const next = arrowTarget(e.key, i, tabs.length);
+        if (next < 0) return;
+        e.preventDefault();
+        activate(tabs[next]);
+        tabs[next].focus();
+      });
+    });
+    activate(tabs[0]);
+  }
+
+  function initCarousel() {
+    const viewport = document.getElementById('wsViewport');
+    const track = document.getElementById('wsTrack');
+    const indicator = document.getElementById('wsIndicator');
+    const counter = document.getElementById('wsCounter');
+    const tabs = Array.from(document.querySelectorAll('#wsTabs .ws-tab'));
+    const slides = Array.from(track.children);
+    const total = slides.length;
+    let index = 0;
+
+    const show = (to) => {
+      index = (to + total) % total;
+      track.style.transform = `translate3d(-${index * 100}%, 0, 0)`;
+      indicator.style.transform = `translate3d(calc(${index * 100}% + ${index * 6}px), 0, 0)`;
+      counter.textContent = `0${index + 1} / 0${total}`;
+      tabs.forEach((tab, i) => {
+        tab.classList.toggle('active', i === index);
+        tab.setAttribute('aria-selected', String(i === index));
+        tab.tabIndex = i === index ? 0 : -1;
+      });
+      slides.forEach((slide, i) => {
+        slide.classList.toggle('active', i === index);
+        slide.inert = i !== index;
+      });
     };
 
-    function setLens(mode) {
-      const s = STATES[mode] || STATES.before;
-      lensCard.dataset.state = mode;
-      lensBtns.forEach((btn) => {
-        btn.setAttribute("aria-pressed", String(btn.dataset.lens === mode));
+    tabs.forEach((tab, i) => {
+      tab.addEventListener('click', () => show(i));
+      tab.addEventListener('keydown', (e) => {
+        const next = arrowTarget(e.key, i, total);
+        if (next < 0) return;
+        e.preventDefault();
+        show(next);
+        tabs[next].focus();
       });
-      if (badge) {
-        badge.textContent = s.badgeText;
-        badge.className = s.badgeClass;
+    });
+    document.getElementById('wsPrev').addEventListener('click', () => show(index - 1));
+    document.getElementById('wsNext').addEventListener('click', () => show(index + 1));
+    initCarouselDrag(viewport, track, () => index, show);
+    show(0);
+  }
+
+  function initCarouselDrag(viewport, track, getIndex, show) {
+    let drag = null;
+    viewport.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('button, a, pre, code')) return;
+      drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, locked: false };
+      viewport.classList.add('dragging');
+      viewport.setPointerCapture(e.pointerId);
+    });
+    viewport.addEventListener('pointermove', (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const dx = e.clientX - drag.x0;
+      const dy = e.clientY - drag.y0;
+      if (!drag.locked && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 8) {
+        drag = null;
+        viewport.classList.remove('dragging');
+        show(getIndex());
+        return;
       }
-      if (imgBox) imgBox.innerHTML = s.imgHtml;
-      if (overflowBox) overflowBox.textContent = s.overflowText;
-      if (mConsole) mConsole.textContent = s.console;
-      if (mNet) mNet.textContent = s.net;
-      if (mImg) mImg.textContent = s.img;
-      if (mOverflow) mOverflow.textContent = s.overflow;
-      if (rootEl) rootEl.innerHTML = s.rootHtml;
-      if (shotEl) shotEl.textContent = s.shot;
-    }
-
-    lensBtns.forEach((btn) => {
-      btn.addEventListener("click", () => setLens(btn.dataset.lens));
+      if (Math.abs(dx) > 6) drag.locked = true;
+      drag.dx = dx;
+      const offset = -getIndex() * 100 + (dx / viewport.offsetWidth) * 100;
+      track.style.transform = `translate3d(${offset.toFixed(2)}%, 0, 0)`;
     });
+    const endDrag = (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      const { dx } = drag;
+      drag = null;
+      viewport.classList.remove('dragging');
+      const threshold = Math.min(90, viewport.offsetWidth * 0.16);
+      if (Math.abs(dx) > threshold) show(getIndex() - Math.sign(dx));
+      else show(getIndex());
+    };
+    viewport.addEventListener('pointerup', endDrag);
+    viewport.addEventListener('pointercancel', endDrag);
   }
 
-  // 2. Interactive 4-Stage Pipeline Switcher (with optional tour pause)
-  const STAGES = [
-    {
-      kicker: "Stage 01 — Locate",
-      head: "Auto-discover ports, git changes, and logs.",
-      body: "Runs collect_context.py in under a second so the agent knows which localhost port is live and what files changed recently — no copy-pasting URLs or stack info.",
-      code: `$ python3 scripts/collect_context.py --cwd .
-
-{
-  "listening_ports": [{ "port": 5173, "process": "node", "likely_dev_server": true }],
-  "git": { "branch": "main", "modified_files": [" M src/components/Hero.tsx"] },
-  "display_available": true
-}`,
-      metric: "Output: ports + git diff + redacted logs",
-    },
-    {
-      kicker: "Stage 02 — Capture",
-      head: "See the live page or active window directly.",
-      body: "Uses Chrome DevTools MCP or inspect_web.mjs for web apps (desktop + mobile PNGs, console, network, overflow) or capture_desktop.py for native app windows and redacted clipboard errors.",
-      code: `$ node scripts/inspect_web.mjs "http://localhost:5173" --out-dir .agent-eyes/before --mobile
-
-{
-  "status": "ok",
-  "counts": { "pageErrors": 0, "consoleErrors": 1, "networkFailures": 1, "brokenImages": 1, "mobileOverflowPx": 142 }
-}`,
-      metric: "Output: PNG screenshots + report.md + report.json",
-    },
-    {
-      kicker: "Stage 03 — Diagnose",
-      head: "Tie pixels and errors straight to source code.",
-      body: "Inspects the captured PNGs with vision alongside exact error lines and writes a concise Problem Brief pointing to the exact file, line, and CSS or JS root cause.",
-      code: `## Problem Brief
-- Target: http://localhost:5173 (Mode 1: Web Auto-Inspect)
-- Visual: Broken hero image + pricing table clips 142px right on mobile
-- Root Cause:
-  - src/components/Hero.tsx:18 (hero-banner.png -> hero-banner.webp)
-  - src/styles/pricing.css:42 (min-width: 520px without overflow-x: auto)`,
-      metric: "Output: Evidence-grounded Problem Brief",
-    },
-    {
-      kicker: "Stage 04 — Verify & Clean Up",
-      head: "Re-capture to prove the bug is gone.",
-      body: "After applying the fix, runs a second capture into .agent-eyes/after to confirm console errors, failed requests, and overflow all drop to zero — then removes temporary captures.",
-      code: `$ node scripts/inspect_web.mjs "http://localhost:5173" --out-dir .agent-eyes/after --mobile
-
-Before -> After:
-  consoleErrors: 1 -> 0   |  networkFailures: 1 -> 0
-  brokenImages:  1 -> 0   |  mobileOverflow:  142px -> 0px
-$ rm -rf .agent-eyes`,
-      metric: "Output: Verified fix + clean git working tree",
-    },
-  ];
-
-  const stageBtns = Array.from(document.querySelectorAll(".stage-item[data-stage]"));
-  const stKicker = document.getElementById("st-kicker");
-  const stHead = document.getElementById("st-head");
-  const stBody = document.getElementById("st-body");
-  const stCode = document.getElementById("st-code");
-  const stMetric = document.getElementById("st-metric");
-  const stTourBtn = document.getElementById("st-tour-btn");
-
-  if (stageBtns.length && stKicker) {
-    let activeIdx = 0;
-    let paused = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    let timer = null;
-
-    function showStage(idx) {
-      activeIdx = idx;
-      const item = STAGES[idx];
-      stageBtns.forEach((btn, i) => {
-        btn.setAttribute("aria-selected", String(i === idx));
-      });
-      stKicker.textContent = item.kicker;
-      stHead.textContent = item.head;
-      stBody.textContent = item.body;
-      stCode.textContent = item.code;
-      stMetric.textContent = item.metric;
-    }
-
-    function syncTourButton() {
-      if (!stTourBtn) return;
-      stTourBtn.setAttribute("aria-pressed", String(paused));
-      stTourBtn.textContent = paused ? "Resume tour" : "Pause tour";
-    }
-
-    function startTour() {
-      if (timer) clearInterval(timer);
-      if (paused) return;
-      timer = setInterval(() => showStage((activeIdx + 1) % STAGES.length), 5500);
-    }
-
-    stageBtns.forEach((btn, i) => {
-      btn.addEventListener("click", () => {
-        paused = true;
-        syncTourButton();
-        if (timer) clearInterval(timer);
-        showStage(i);
-      });
-    });
-
-    if (stTourBtn) {
-      stTourBtn.addEventListener("click", () => {
-        paused = !paused;
-        syncTourButton();
-        if (paused && timer) clearInterval(timer);
-        else startTour();
-      });
-    }
-
-    syncTourButton();
-    startTour();
-  }
-
-  // 3. Accessible Tab Groups (Modes + Agent Installers)
-  function initTabs(selector) {
-    const tablist = document.querySelector(selector);
-    if (!tablist) return;
-    const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
-
-    function activate(tab, focusTab) {
-      tabs.forEach((t) => {
-        const selected = t === tab;
-        t.setAttribute("aria-selected", String(selected));
-        t.tabIndex = selected ? 0 : -1;
-        const panelId = t.getAttribute("aria-controls");
-        const panel = panelId ? document.getElementById(panelId) : null;
-        if (panel) panel.hidden = !selected;
-      });
-      if (focusTab) tab.focus();
-    }
-
-    tabs.forEach((tab, idx) => {
-      tab.tabIndex = tab.getAttribute("aria-selected") === "true" ? 0 : -1;
-      tab.addEventListener("click", () => activate(tab, false));
-      tab.addEventListener("keydown", (e) => {
-        if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
-          e.preventDefault();
-          const next =
-            e.key === "ArrowRight"
-              ? (idx + 1) % tabs.length
-              : (idx - 1 + tabs.length) % tabs.length;
-          activate(tabs[next], true);
+  function initCopyButtons() {
+    document.querySelectorAll('.copy-btn').forEach((btn) => {
+      let timer = 0;
+      btn.addEventListener('click', async () => {
+        const target = document.getElementById(btn.dataset.copyTarget);
+        try {
+          await navigator.clipboard.writeText(target.textContent.trim());
+          btn.textContent = 'Copied';
+        } catch (err) {
+          console.error('Copy failed', err);
+          btn.textContent = 'Failed';
         }
+        clearTimeout(timer);
+        timer = setTimeout(() => { btn.textContent = 'Copy'; }, 1600);
       });
     });
   }
 
-  initTabs(".segmented");
-  initTabs(".agent-tabs");
-
-  // 4. Copy-to-Clipboard buttons
-  async function copyText(text) {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-      return;
-    }
-    const ta = document.createElement("textarea");
-    ta.value = text;
-    ta.setAttribute("readonly", "");
-    ta.style.position = "fixed";
-    ta.style.opacity = "0";
-    document.body.appendChild(ta);
-    ta.select();
-    document.execCommand("copy");
-    document.body.removeChild(ta);
-  }
-
-  document.querySelectorAll(".copy-btn[data-copy-target]").forEach((btn) => {
-    let resetTimer = null;
-    btn.addEventListener("click", async () => {
-      const target = document.getElementById(btn.dataset.copyTarget);
-      if (!target) return;
-      try {
-        await copyText(target.textContent.trim());
-        btn.textContent = "Copied";
-        btn.classList.add("copied");
-        if (resetTimer) clearTimeout(resetTimer);
-        resetTimer = setTimeout(() => {
-          btn.textContent = "Copy";
-          btn.classList.remove("copied");
-        }, 1800);
-      } catch {
-        btn.textContent = "Failed";
-      }
-    });
-  });
-
-  // 5. Step Completion Tracker (localStorage)
-  const STORAGE_KEY = "agent-eyes.completed-steps.v1";
-  const stepCards = Array.from(document.querySelectorAll(".step-card[data-step]"));
-  const progressCount = document.getElementById("progress-count");
-  const progressFill = document.getElementById("progress-fill");
-  const validIds = new Set(stepCards.map((card) => card.dataset.step));
-
-  function loadDoneSteps() {
-    try {
-      const parsed = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
-      if (!Array.isArray(parsed)) return new Set();
-      return new Set(parsed.map(String).filter((id) => validIds.has(id)));
-    } catch {
-      return new Set();
-    }
-  }
-
-  function saveDoneSteps(set) {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(Array.from(set)));
-    } catch {}
-  }
-
-  const doneSteps = loadDoneSteps();
-
-  function syncStepUI() {
-    stepCards.forEach((card) => {
-      const done = doneSteps.has(card.dataset.step);
-      card.classList.toggle("is-done", done);
-      const btn = card.querySelector(".done-btn");
-      if (btn) {
-        btn.setAttribute("aria-pressed", String(done));
-        btn.textContent = done ? "Done" : "Mark done";
-      }
-    });
-    const total = stepCards.length;
-    const count = doneSteps.size;
-    if (progressCount) progressCount.textContent = `${count} / ${total}`;
-    if (progressFill && total > 0) {
-      progressFill.style.width = `${Math.round((count / total) * 100)}%`;
-    }
-  }
-
-  stepCards.forEach((card) => {
-    const btn = card.querySelector(".done-btn");
-    if (!btn) return;
-    btn.addEventListener("click", () => {
-      const id = card.dataset.step;
-      if (doneSteps.has(id)) doneSteps.delete(id);
-      else doneSteps.add(id);
-      saveDoneSteps(doneSteps);
-      syncStepUI();
-    });
-  });
-  syncStepUI();
-
-  // 6. Sticky Guide Navigation Highlight
-  const guideLinks = Array.from(document.querySelectorAll("#guide-nav a"));
-  const guideSections = guideLinks
-    .map((a) => document.querySelector(a.getAttribute("href")))
-    .filter(Boolean);
-
-  if (guideSections.length && "IntersectionObserver" in window) {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (!entry.isIntersecting) return;
-          const id = `#${entry.target.id}`;
-          guideLinks.forEach((a) => {
-            a.classList.toggle("active", a.getAttribute("href") === id);
-          });
-        });
-      },
-      { rootMargin: "-25% 0px -60% 0px" }
-    );
-    guideSections.forEach((sec) => observer.observe(sec));
-  }
-
-  // 7. Diagram Lightbox Dialog
-  const dialog = document.getElementById("lightbox");
-  const dialogBody = document.getElementById("lightbox-body");
-  const dialogCaption = document.getElementById("lightbox-caption");
-  const dialogClose = document.getElementById("lightbox-close");
-
-  if (dialog && dialogBody && dialogCaption) {
-    document.querySelectorAll("[data-lightbox-src]").forEach((trigger) => {
-      trigger.addEventListener("click", () => {
-        const src = trigger.getAttribute("data-lightbox-src");
-        const caption = trigger.getAttribute("data-lightbox-caption") || "Diagram preview";
-        const thumb = trigger.querySelector("img");
-        const img = document.createElement("img");
-        img.src = src;
-        img.alt = thumb ? thumb.alt : caption;
-        dialogBody.replaceChildren(img);
-        dialogCaption.textContent = caption;
-        if (typeof dialog.showModal === "function") {
-          dialog.showModal();
-        }
+  function initFaq() {
+    document.querySelectorAll('.q').forEach((row) => {
+      const btn = row.querySelector('button');
+      const answer = row.querySelector('.a');
+      answer.inert = true;
+      btn.addEventListener('click', () => {
+        const open = row.classList.toggle('open');
+        btn.setAttribute('aria-expanded', String(open));
+        answer.inert = !open;
       });
     });
+  }
 
-    if (dialogClose) {
-      dialogClose.addEventListener("click", () => dialog.close());
-    }
-    dialog.addEventListener("click", (e) => {
+  function initLightbox() {
+    const dialog = document.getElementById('lightbox');
+    const body = document.getElementById('lightbox-body');
+    const caption = document.getElementById('lightbox-caption');
+    document.querySelectorAll('[data-lightbox]').forEach((trigger) => {
+      trigger.addEventListener('click', () => {
+        const thumb = trigger.querySelector('img');
+        const img = document.createElement('img');
+        img.src = thumb.src;
+        img.alt = thumb.alt;
+        body.replaceChildren(img);
+        caption.textContent = trigger.dataset.lightbox;
+        dialog.showModal();
+      });
+    });
+    document.getElementById('lightbox-close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => {
       if (e.target === dialog) dialog.close();
     });
-    dialog.addEventListener("close", () => {
-      dialogBody.replaceChildren();
+  }
+
+  function initSpotlight() {
+    if (reducedMotion) return;
+    const term = document.getElementById('terminusCard');
+    term.addEventListener('pointermove', (e) => {
+      const r = term.getBoundingClientRect();
+      term.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      term.style.setProperty('--my', `${e.clientY - r.top}px`);
     });
   }
+
+  initMobileNav();
+  initReveals();
+  initHero();
+  document.querySelectorAll('[data-tabs]').forEach(initTabs);
+  initCarousel();
+  initCopyButtons();
+  initFaq();
+  initLightbox();
+  initSpotlight();
 })();

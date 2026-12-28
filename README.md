@@ -189,9 +189,11 @@ agent-eyes/
 ├── docs/
 │   ├── index.html
 │   ├── styles.css
-│   ├── motion.css
+│   ├── hero.css
+│   ├── stack.css
+│   ├── sections.css
 │   ├── app.js
-│   ├── motion.js
+│   ├── stack.js
 │   └── assets/
 ├── examples/
 │   └── sample-problem-brief.md
